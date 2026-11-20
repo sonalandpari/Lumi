@@ -88,3 +88,22 @@ fun scheduleTestAlarm(context: Context) {
     val triggerAt = System.currentTimeMillis() + 60_000
     alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pending)
 }
+
+fun scheduleTestAt(context: Context, hour: Int, minute: Int): String {
+    val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+    val cal = Calendar.getInstance()
+    cal.set(Calendar.HOUR_OF_DAY, hour)
+    cal.set(Calendar.MINUTE, minute)
+    cal.set(Calendar.SECOND, 0)
+    cal.set(Calendar.MILLISECOND, 0)
+    if (cal.timeInMillis <= System.currentTimeMillis()) cal.add(Calendar.DAY_OF_YEAR, 1)
+    val intent = Intent(context, ReminderReceiver::class.java)
+        .putExtra("message", "Testing alarmed Notification")
+    val pending = PendingIntent.getBroadcast(
+        context, 101, intent,
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+    )
+    alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, cal.timeInMillis, pending)
+    val format = SimpleDateFormat("EEE d MMM, h:mm a", Locale.getDefault())
+    return "Test set for ${format.format(cal.timeInMillis)}"
+}
