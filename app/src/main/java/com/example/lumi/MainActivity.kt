@@ -1,48 +1,81 @@
 package com.example.lumi
 
+import android.Manifest
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Button
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.tooling.preview.Preview
-import com.example.lumi.ui.theme.LumiTheme
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
+
+const val CHANNEL_ID = "chores"
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        createChannel(this)
         setContent {
-            LumiTheme {
-                Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    Greeting(
-                        name = "Android",
-                        modifier = Modifier.padding(innerPadding)
-                    )
+            val context = LocalContext.current
+            val launcher = rememberLauncherForActivityResult(
+                ActivityResultContracts.RequestPermission()
+            ) { granted ->
+                if (granted) showTestNotification(context)
+            }
+            Column(
+                modifier = Modifier.fillMaxSize().padding(24.dp),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Button(onClick = {
+                    val allowed = Build.VERSION.SDK_INT < 33 ||
+                            ContextCompat.checkSelfPermission(
+                                context, Manifest.permission.POST_NOTIFICATIONS
+                            ) == PackageManager.PERMISSION_GRANTED
+                    if (allowed) showTestNotification(context)
+                    else launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }) {
+                    Text("Test notification")
                 }
             }
         }
     }
 }
 
-@Composable
-
-fun Greeting(name: String, modifier: Modifier = Modifier) {
-    Text(
-        text = "Hello $name!",
-        modifier = modifier
+fun createChannel(context: Context) {
+    val channel = NotificationChannel(
+        CHANNEL_ID, "Chore reminders", NotificationManager.IMPORTANCE_HIGH
     )
+    context.getSystemService(NotificationManager::class.java)
+        .createNotificationChannel(channel)
 }
 
-@Preview(showBackground = true)
-@Composable
-fun GreetingPreview() {
-    LumiTheme {
-        Greeting("Android")
+fun showTestNotification(context: Context) {
+    val notification = NotificationCompat.Builder(context, CHANNEL_ID)
+        .setSmallIcon(android.R.drawable.ic_dialog_info)
+        .setContentTitle("Lumi")
+        .setContentText("Test: this is your towel reminder")
+        .setPriority(NotificationCompat.PRIORITY_HIGH)
+        .build()
+    try {
+        NotificationManagerCompat.from(context).notify(1, notification)
+    } catch (e: SecurityException) {
+        // permission missing; ignore for this test
     }
 }
