@@ -1,5 +1,6 @@
 package com.example.lumi
 
+import android.widget.Toast
 import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -56,6 +57,12 @@ class MainActivity : ComponentActivity() {
                 // ADD FROM HERE
                 Button(onClick = { scheduleTestAlarm(context) }) {
                     Text("Alarm in 1 minute")
+                }
+                // ADD FROM HERE
+                Button(onClick = {
+                    Toast.makeText(context, scheduleAll(context), Toast.LENGTH_LONG).show()
+                }) {
+                    Text("Schedule weekly reminders")
                 }
             }
         }
