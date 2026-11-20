@@ -53,6 +53,10 @@ class MainActivity : ComponentActivity() {
                 }) {
                     Text("Test notification")
                 }
+                // ADD FROM HERE
+                Button(onClick = { scheduleTestAlarm(context) }) {
+                    Text("Alarm in 1 minute")
+                }
             }
         }
     }
