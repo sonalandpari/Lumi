@@ -17,21 +17,25 @@ import java.util.Calendar
 const val ACTION_DONE = "com.example.lumi.ACTION_DONE"
 const val ACTION_LATER = "com.example.lumi.ACTION_LATER"
 const val SNOOZE_MILLIS = 30 * 60 * 1000L
+const val FOLLOW_UP_MILLIS = 15 * 60 * 1000L
 
 private fun requestCode(taskId: Long): Int = 1000 + taskId.toInt()
+private fun followUpCode(taskId: Long): Int = 100000 + taskId.toInt()
 private fun notificationId(taskId: Long): Int = 5000 + taskId.toInt()
 
 class TaskReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val taskId = intent.getLongExtra("taskId", -1L)
         val at = intent.getLongExtra("at", -1L)
+        val followUp = intent.getBooleanExtra("followUp", false)
         val pending = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 val task = AppDatabase.get(context).taskDao().getById(taskId)
                 // Only notify if the task still exists, is open, and this alarm is its current reminder
                 if (task != null && !task.done && task.reminderAt == at) {
-                    showTaskNotification(context, task)
+                    showTaskNotification(context, task, followUp)
+                    if (!followUp) scheduleFollowUp(context, task)
                 }
             } finally {
                 pending.finish()
@@ -59,6 +63,7 @@ class TaskActionReceiver : BroadcastReceiver() {
                         ACTION_LATER -> {
                             val updated = task.copy(reminderAt = now + SNOOZE_MILLIS, updatedAt = now)
                             dao.update(updated)
+                            cancelTaskReminder(context, taskId)
                             scheduleTaskReminder(context, updated)
                         }
                     }
@@ -71,7 +76,7 @@ class TaskActionReceiver : BroadcastReceiver() {
     }
 }
 
-fun showTaskNotification(context: Context, task: Task) {
+fun showTaskNotification(context: Context, task: Task, followUp: Boolean = false) {
     fun actionIntent(code: Int, action: String): PendingIntent {
         val intent = Intent(context, TaskActionReceiver::class.java)
             .setAction(action)
@@ -82,10 +87,11 @@ fun showTaskNotification(context: Context, task: Task) {
         )
     }
 
+    val text = if (followUp) "Still waiting: ${task.title}" else "Hey! Don't forget: ${task.title}"
     val notification = NotificationCompat.Builder(context, CHANNEL_ID)
         .setSmallIcon(android.R.drawable.ic_dialog_info)
         .setContentTitle("Lumi")
-        .setContentText("Hey! Don't forget: ${task.title}")
+        .setContentText(text)
         .setPriority(NotificationCompat.PRIORITY_HIGH)
         .addAction(0, "Already Done!", actionIntent(20000 + task.id.toInt() * 2, ACTION_DONE))
         .addAction(0, "Later", actionIntent(20001 + task.id.toInt() * 2, ACTION_LATER))
@@ -111,17 +117,40 @@ fun scheduleTaskReminder(context: Context, task: Task) {
     alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending)
 }
 
-fun cancelTaskReminder(context: Context, taskId: Long) {
+private fun scheduleFollowUp(context: Context, task: Task) {
+    val at = task.reminderAt ?: return
+    val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+    val intent = Intent(context, TaskReminderReceiver::class.java)
+        .putExtra("taskId", task.id)
+        .putExtra("at", at)
+        .putExtra("followUp", true)
+    val pending = PendingIntent.getBroadcast(
+        context, followUpCode(task.id), intent,
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+    )
+    alarmManager.setExactAndAllowWhileIdle(
+        AlarmManager.RTC_WAKEUP,
+        System.currentTimeMillis() + FOLLOW_UP_MILLIS,
+        pending
+    )
+}
+
+private fun cancelAlarm(context: Context, code: Int) {
     val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
     val intent = Intent(context, TaskReminderReceiver::class.java)
     val pending = PendingIntent.getBroadcast(
-        context, requestCode(taskId), intent,
+        context, code, intent,
         PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
     )
     if (pending != null) {
         alarmManager.cancel(pending)
         pending.cancel()
     }
+}
+
+fun cancelTaskReminder(context: Context, taskId: Long) {
+    cancelAlarm(context, requestCode(taskId))
+    cancelAlarm(context, followUpCode(taskId))
 }
 
 fun pickDateTime(context: Context, initial: Long?, onPicked: (Long) -> Unit) {
