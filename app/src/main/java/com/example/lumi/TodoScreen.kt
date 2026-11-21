@@ -1,5 +1,6 @@
 package com.example.lumi
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -11,6 +12,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Locale
+
+private val dateFormat = SimpleDateFormat("d MMM, h:mm a", Locale.getDefault())
+private fun formatTime(millis: Long): String = dateFormat.format(millis)
 
 @Composable
 fun TodoScreen(modifier: Modifier = Modifier) {
@@ -19,6 +25,9 @@ fun TodoScreen(modifier: Modifier = Modifier) {
     val scope = rememberCoroutineScope()
     val tasks by remember { dao.observeAll() }.collectAsState(initial = emptyList())
     var newTitle by remember { mutableStateOf("") }
+    var expandedId by remember { mutableStateOf<Long?>(null) }
+    var editing by remember { mutableStateOf<Task?>(null) }
+    var deleting by remember { mutableStateOf<Task?>(null) }
 
     val remaining = tasks.filter { !it.done }
     val completed = tasks.filter { it.done }
@@ -34,6 +43,42 @@ fun TodoScreen(modifier: Modifier = Modifier) {
                 )
             )
         }
+    }
+
+    editing?.let { task ->
+        EditTaskDialog(
+            task = task,
+            onDismiss = { editing = null },
+            onSave = { title, description ->
+                scope.launch {
+                    dao.update(
+                        task.copy(
+                            title = title,
+                            description = description,
+                            updatedAt = System.currentTimeMillis()
+                        )
+                    )
+                }
+                editing = null
+            }
+        )
+    }
+
+    deleting?.let { task ->
+        AlertDialog(
+            onDismissRequest = { deleting = null },
+            title = { Text("Delete this task?") },
+            text = { Text(task.title) },
+            confirmButton = {
+                TextButton(onClick = {
+                    scope.launch { dao.delete(task) }
+                    deleting = null
+                }) { Text("Delete") }
+            },
+            dismissButton = {
+                TextButton(onClick = { deleting = null }) { Text("Cancel") }
+            }
+        )
     }
 
     Column(modifier = modifier) {
@@ -66,7 +111,16 @@ fun TodoScreen(modifier: Modifier = Modifier) {
                 )
             }
             items(remaining, key = { it.id }) { task ->
-                TaskRow(task) { toggle(task) }
+                TaskRow(
+                    task = task,
+                    expanded = expandedId == task.id,
+                    onToggle = { toggle(task) },
+                    onExpandToggle = {
+                        expandedId = if (expandedId == task.id) null else task.id
+                    },
+                    onEdit = { editing = task },
+                    onDelete = { deleting = task }
+                )
             }
             item {
                 Text(
@@ -76,22 +130,106 @@ fun TodoScreen(modifier: Modifier = Modifier) {
                 )
             }
             items(completed, key = { it.id }) { task ->
-                TaskRow(task) { toggle(task) }
+                TaskRow(
+                    task = task,
+                    expanded = expandedId == task.id,
+                    onToggle = { toggle(task) },
+                    onExpandToggle = {
+                        expandedId = if (expandedId == task.id) null else task.id
+                    },
+                    onEdit = { editing = task },
+                    onDelete = { deleting = task }
+                )
             }
         }
     }
 }
 
 @Composable
-fun TaskRow(task: Task, onToggle: () -> Unit) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Checkbox(checked = task.done, onCheckedChange = { onToggle() })
-        Text(
-            task.title,
-            textDecoration = if (task.done) TextDecoration.LineThrough else null
-        )
+fun TaskRow(
+    task: Task,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    onExpandToggle: () -> Unit,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit
+) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { onExpandToggle() }
+        ) {
+            Checkbox(checked = task.done, onCheckedChange = { onToggle() })
+            Text(
+                task.title,
+                textDecoration = if (task.done) TextDecoration.LineThrough else null
+            )
+        }
+        if (expanded) {
+            Column(modifier = Modifier.padding(start = 48.dp, bottom = 8.dp)) {
+                if (task.description.isNotBlank()) {
+                    Text(task.description)
+                }
+                Text(
+                    "Created: ${formatTime(task.createdAt)}",
+                    style = MaterialTheme.typography.bodySmall
+                )
+                Text(
+                    "Last changed: ${formatTime(task.updatedAt)}",
+                    style = MaterialTheme.typography.bodySmall
+                )
+                task.completedAt?.let {
+                    Text(
+                        "Completed: ${formatTime(it)}",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+                Row {
+                    TextButton(onClick = onEdit) { Text("Edit") }
+                    TextButton(onClick = onDelete) { Text("Delete") }
+                }
+            }
+        }
     }
+}
+
+@Composable
+fun EditTaskDialog(
+    task: Task,
+    onDismiss: () -> Unit,
+    onSave: (String, String) -> Unit
+) {
+    var title by remember { mutableStateOf(task.title) }
+    var description by remember { mutableStateOf(task.description) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Edit task") },
+        text = {
+            Column {
+                OutlinedTextField(
+                    value = title,
+                    onValueChange = { title = it },
+                    label = { Text("Title") },
+                    singleLine = true
+                )
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = description,
+                    onValueChange = { description = it },
+                    label = { Text("Description (optional)") }
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                if (title.isNotBlank()) onSave(title.trim(), description.trim())
+            }) { Text("Save") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel") }
+        }
+    )
 }
