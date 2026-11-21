@@ -1,5 +1,6 @@
 package com.example.lumi
 
+import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -35,13 +36,14 @@ fun TodoScreen(modifier: Modifier = Modifier) {
     fun toggle(task: Task) {
         scope.launch {
             val now = System.currentTimeMillis()
-            dao.update(
-                task.copy(
-                    done = !task.done,
-                    updatedAt = now,
-                    completedAt = if (!task.done) now else null
-                )
+            val updated = task.copy(
+                done = !task.done,
+                updatedAt = now,
+                completedAt = if (!task.done) now else null
             )
+            dao.update(updated)
+            if (updated.done) cancelTaskReminder(context, updated.id)
+            else scheduleTaskReminder(context, updated)
         }
     }
 
@@ -49,15 +51,17 @@ fun TodoScreen(modifier: Modifier = Modifier) {
         EditTaskDialog(
             task = task,
             onDismiss = { editing = null },
-            onSave = { title, description ->
+            onSave = { title, description, reminderAt ->
                 scope.launch {
-                    dao.update(
-                        task.copy(
-                            title = title,
-                            description = description,
-                            updatedAt = System.currentTimeMillis()
-                        )
+                    val updated = task.copy(
+                        title = title,
+                        description = description,
+                        reminderAt = reminderAt,
+                        updatedAt = System.currentTimeMillis()
                     )
+                    dao.update(updated)
+                    cancelTaskReminder(context, updated.id)
+                    scheduleTaskReminder(context, updated)
                 }
                 editing = null
             }
@@ -71,6 +75,7 @@ fun TodoScreen(modifier: Modifier = Modifier) {
             text = { Text(task.title) },
             confirmButton = {
                 TextButton(onClick = {
+                    cancelTaskReminder(context, task.id)
                     scope.launch { dao.delete(task) }
                     deleting = null
                 }) { Text("Delete") }
@@ -162,10 +167,19 @@ fun TaskRow(
                 .clickable { onExpandToggle() }
         ) {
             Checkbox(checked = task.done, onCheckedChange = { onToggle() })
-            Text(
-                task.title,
-                textDecoration = if (task.done) TextDecoration.LineThrough else null
-            )
+            Column {
+                Text(
+                    task.title,
+                    textDecoration = if (task.done) TextDecoration.LineThrough else null
+                )
+                task.reminderAt?.let { at ->
+                    val overdue = !task.done && at < System.currentTimeMillis()
+                    Text(
+                        "⏰ ${formatTime(at)}" + if (overdue) " · overdue" else "",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+            }
         }
         if (expanded) {
             Column(modifier = Modifier.padding(start = 48.dp, bottom = 8.dp)) {
@@ -199,10 +213,12 @@ fun TaskRow(
 fun EditTaskDialog(
     task: Task,
     onDismiss: () -> Unit,
-    onSave: (String, String) -> Unit
+    onSave: (String, String, Long?) -> Unit
 ) {
+    val context = LocalContext.current
     var title by remember { mutableStateOf(task.title) }
     var description by remember { mutableStateOf(task.description) }
+    var reminderAt by remember { mutableStateOf(task.reminderAt) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -221,11 +237,29 @@ fun EditTaskDialog(
                     onValueChange = { description = it },
                     label = { Text("Description (optional)") }
                 )
+                Spacer(Modifier.height(12.dp))
+                Text(reminderAt?.let { "⏰ ${formatTime(it)}" } ?: "No reminder")
+                Row {
+                    TextButton(onClick = {
+                        pickDateTime(context, reminderAt) { picked ->
+                            if (picked <= System.currentTimeMillis()) {
+                                Toast.makeText(
+                                    context, "Pick a time in the future", Toast.LENGTH_SHORT
+                                ).show()
+                            } else {
+                                reminderAt = picked
+                            }
+                        }
+                    }) { Text(if (reminderAt == null) "Set reminder" else "Change") }
+                    if (reminderAt != null) {
+                        TextButton(onClick = { reminderAt = null }) { Text("Clear") }
+                    }
+                }
             }
         },
         confirmButton = {
             TextButton(onClick = {
-                if (title.isNotBlank()) onSave(title.trim(), description.trim())
+                if (title.isNotBlank()) onSave(title.trim(), description.trim(), reminderAt)
             }) { Text("Save") }
         },
         dismissButton = {
