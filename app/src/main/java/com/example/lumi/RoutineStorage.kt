@@ -6,6 +6,8 @@ import androidx.room.Index
 import androidx.room.Insert
 import androidx.room.PrimaryKey
 import androidx.room.Query
+import androidx.room.Update
+import kotlinx.coroutines.flow.Flow
 
 object SessionStatus {
     const val ACTIVE = "ACTIVE"
@@ -59,6 +61,15 @@ interface RoutineDao {
 
     @Query("SELECT * FROM routine_sessions WHERE id = :id")
     suspend fun getSession(id: Long): RoutineSession?
+
+    @Query("SELECT * FROM routine_sessions WHERE routineId = :routineId AND status = 'ACTIVE' ORDER BY startedAt DESC LIMIT 1")
+    fun observeActiveSession(routineId: String): Flow<RoutineSession?>
+
+    @Query("SELECT * FROM routine_sessions WHERE routineId = :routineId AND status = 'ACTIVE' ORDER BY startedAt DESC LIMIT 1")
+    suspend fun getActiveSession(routineId: String): RoutineSession?
+
+    @Update
+    suspend fun updateSession(session: RoutineSession)
 
     @Insert
     suspend fun insertProgress(record: ProgressRecord): Long

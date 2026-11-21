@@ -83,7 +83,7 @@ class MainActivity : ComponentActivity() {
                                 when (Tab.entries[selected]) {
                                     Tab.TODO -> TodoScreen()
                                     Tab.INVENTORY -> PlaceholderScreen("Inventory")
-                                    Tab.ROUTINES -> PlaceholderScreen("Routines")
+                                    Tab.ROUTINES -> RoutinesScreen()
                                     Tab.DEV -> DevToolsScreen()
                                 }
                             }
