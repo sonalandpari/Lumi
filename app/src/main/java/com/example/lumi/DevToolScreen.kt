@@ -13,10 +13,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
-
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 @Composable
 fun DevToolsScreen(modifier: Modifier = Modifier) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val launcher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
@@ -46,6 +48,25 @@ fun DevToolsScreen(modifier: Modifier = Modifier) {
             Toast.makeText(context, scheduleTestAt(context, 12, 0), Toast.LENGTH_LONG).show()
         }) {
             Text("Test alarm at 12:00")
+        }
+        // ADD FROM HERE
+        Button(onClick = {
+            val r = RoutineCatalog.morning
+            Toast.makeText(
+                context,
+                "${r.name}: ${r.activities.size} activities, ${r.departureCheckpoint.size} departure items",
+                Toast.LENGTH_LONG
+            ).show()
+        }) {
+            Text("Check routine catalog")
+        }
+        Button(onClick = {
+            scope.launch {
+                val result = runRoutinesSelfTest(context)
+                Toast.makeText(context, result, Toast.LENGTH_LONG).show()
+            }
+        }) {
+            Text("Test routines storage")
         }
     }
 }
