@@ -7,21 +7,33 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 
 @Composable
 fun TodoScreen(modifier: Modifier = Modifier) {
-    val tasks = remember { mutableStateListOf<Task>() }
+    val context = LocalContext.current
+    val dao = remember { AppDatabase.get(context).taskDao() }
+    val scope = rememberCoroutineScope()
+    val tasks by remember { dao.observeAll() }.collectAsState(initial = emptyList())
     var newTitle by remember { mutableStateOf("") }
-    var nextId by remember { mutableStateOf(1L) }
 
     val remaining = tasks.filter { !it.done }
     val completed = tasks.filter { it.done }
 
     fun toggle(task: Task) {
-        val index = tasks.indexOfFirst { it.id == task.id }
-        if (index >= 0) tasks[index] = task.copy(done = !task.done)
+        scope.launch {
+            val now = System.currentTimeMillis()
+            dao.update(
+                task.copy(
+                    done = !task.done,
+                    updatedAt = now,
+                    completedAt = if (!task.done) now else null
+                )
+            )
+        }
     }
 
     Column(modifier = modifier) {
@@ -37,8 +49,7 @@ fun TodoScreen(modifier: Modifier = Modifier) {
             Button(onClick = {
                 val title = newTitle.trim()
                 if (title.isNotEmpty()) {
-                    tasks.add(Task(id = nextId, title = title))
-                    nextId++
+                    scope.launch { dao.insert(Task(title = title)) }
                     newTitle = ""
                 }
             }) {
