@@ -77,6 +77,12 @@ interface RoutineDao {
     @Query("SELECT * FROM progress_records WHERE sessionId = :sessionId")
     suspend fun getProgress(sessionId: Long): List<ProgressRecord>
 
+    @Query("SELECT * FROM progress_records WHERE sessionId = :sessionId")
+    fun observeProgress(sessionId: Long): Flow<List<ProgressRecord>>
+
+    @Update
+    suspend fun updateProgress(record: ProgressRecord)
+
     @Insert
     suspend fun insertTracked(entry: TrackedEntry): Long
 

@@ -15,8 +15,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -27,6 +29,8 @@ import java.util.Locale
 
 private val allRoutines = listOf(RoutineCatalog.morning)
 private val startedFormat = SimpleDateFormat("h:mm a", Locale.getDefault())
+
+private data class OpenSession(val sessionId: Long, val routine: RoutineDefinition)
 
 // Starts a session (or returns the one already running) and creates one progress row per activity
 suspend fun startRoutineSession(context: Context, routine: RoutineDefinition): Long {
@@ -59,21 +63,36 @@ private fun scheduleText(s: RoutineSchedule): String {
 
 @Composable
 fun RoutinesScreen(modifier: Modifier = Modifier) {
-    Column(modifier = modifier) {
-        Text("Routines", style = MaterialTheme.typography.headlineMedium, color = Aubergine)
-        LazyColumn(
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-            contentPadding = PaddingValues(vertical = 16.dp)
-        ) {
-            items(allRoutines, key = { it.id }) { routine ->
-                RoutineCard(routine)
+    var openSession by remember { mutableStateOf<OpenSession?>(null) }
+    val open = openSession
+
+    if (open != null) {
+        RoutineSessionScreen(
+            sessionId = open.sessionId,
+            routine = open.routine,
+            onBack = { openSession = null },
+            modifier = modifier
+        )
+    } else {
+        Column(modifier = modifier) {
+            Text("Routines", style = MaterialTheme.typography.headlineMedium, color = Aubergine)
+            LazyColumn(
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+                contentPadding = PaddingValues(vertical = 16.dp)
+            ) {
+                items(allRoutines, key = { it.id }) { routine ->
+                    RoutineCard(
+                        routine = routine,
+                        onOpen = { sessionId -> openSession = OpenSession(sessionId, routine) }
+                    )
+                }
             }
         }
     }
 }
 
 @Composable
-private fun RoutineCard(routine: RoutineDefinition) {
+private fun RoutineCard(routine: RoutineDefinition, onOpen: (Long) -> Unit) {
     val context = LocalContext.current
     val dao = remember { RoutinesDatabase.get(context).routineDao() }
     val scope = rememberCoroutineScope()
@@ -89,10 +108,14 @@ private fun RoutineCard(routine: RoutineDefinition) {
         if (session == null) {
             Text("Ready")
             Button(onClick = {
-                scope.launch { startRoutineSession(context, routine) }
+                scope.launch {
+                    val id = startRoutineSession(context, routine)
+                    onOpen(id)
+                }
             }) { Text("Start") }
         } else {
             Text("In progress · started ${startedFormat.format(session.startedAt)}")
+            Button(onClick = { onOpen(session.id) }) { Text("Continue") }
             TextButton(onClick = {
                 scope.launch {
                     dao.updateSession(session.copy(status = SessionStatus.ABANDONED))
