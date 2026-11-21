@@ -19,6 +19,18 @@ const val ACTION_LATER = "com.example.lumi.ACTION_LATER"
 const val SNOOZE_MILLIS = 30 * 60 * 1000L
 const val FOLLOW_UP_MILLIS = 15 * 60 * 1000L
 
+const val EXTRA_OPEN_TODO = "open_todo"
+
+fun openAppIntent(context: Context, requestCode: Int, openTodo: Boolean): PendingIntent {
+    val intent = Intent(context, MainActivity::class.java)
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        .putExtra(EXTRA_OPEN_TODO, openTodo)
+    return PendingIntent.getActivity(
+        context, requestCode, intent,
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+    )
+}
+
 private fun requestCode(taskId: Long): Int = 1000 + taskId.toInt()
 private fun followUpCode(taskId: Long): Int = 100000 + taskId.toInt()
 private fun notificationId(taskId: Long): Int = 5000 + taskId.toInt()
@@ -93,6 +105,8 @@ fun showTaskNotification(context: Context, task: Task, followUp: Boolean = false
         .setContentTitle("Lumi")
         .setContentText(text)
         .setPriority(NotificationCompat.PRIORITY_HIGH)
+        .setContentIntent(openAppIntent(context, 30000 + task.id.toInt(), true))
+        .setAutoCancel(true)
         .addAction(0, "Already Done!", actionIntent(20000 + task.id.toInt() * 2, ACTION_DONE))
         .addAction(0, "Later", actionIntent(20001 + task.id.toInt() * 2, ACTION_LATER))
         .build()

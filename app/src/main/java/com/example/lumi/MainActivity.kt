@@ -47,7 +47,9 @@ class MainActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
-                    var inDetail by rememberSaveable { mutableStateOf(false) }
+                    var inDetail by rememberSaveable {
+                        mutableStateOf(intent.getBooleanExtra(EXTRA_OPEN_TODO, false))
+                    }
                     var selected by rememberSaveable { mutableIntStateOf(0) }
 
                     BackHandler(enabled = inDetail) { inDetail = false }

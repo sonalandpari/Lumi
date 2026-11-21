@@ -34,6 +34,8 @@ fun showNotification(context: Context, text: String, notificationId: Int) {
         .setContentTitle("Lumi")
         .setContentText(text)
         .setPriority(NotificationCompat.PRIORITY_HIGH)
+        .setContentIntent(openAppIntent(context, 29999, false))
+        .setAutoCancel(true)
         .build()
     try {
         NotificationManagerCompat.from(context).notify(notificationId, notification)
