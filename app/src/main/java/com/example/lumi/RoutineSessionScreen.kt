@@ -40,8 +40,9 @@ fun RoutineSessionScreen(
     val scope = rememberCoroutineScope()
     val records by remember(sessionId) { dao.observeProgress(sessionId) }
         .collectAsState(initial = emptyList())
+    var timedId by remember { mutableStateOf<String?>(null) }
 
-    BackHandler { onBack() }
+    BackHandler(enabled = timedId == null) { onBack() }
 
     fun recordFor(activityId: String): ProgressRecord? =
         records.firstOrNull { it.activityId == activityId && it.stepId == null }
@@ -65,70 +66,88 @@ fun RoutineSessionScreen(
     }?.id
     val doneCount = records.count { it.stepId == null && it.status == ProgressStatus.DONE }
 
-    Column(modifier = modifier.verticalScroll(rememberScrollState())) {
-        TextButton(onClick = onBack) { Text("← Routines") }
-        Text(routine.name, style = MaterialTheme.typography.headlineMedium, color = Aubergine)
-        Text(
-            "$doneCount of ${routine.activities.size} done",
-            style = MaterialTheme.typography.bodyMedium
+    val timedActivity = routine.activities.firstOrNull { it.id == timedId }
+    val timedKind = timedActivity?.kind as? ActivityKind.GuidedTimed
+
+    if (timedActivity != null && timedKind != null) {
+        GuidedTimedScreen(
+            title = timedActivity.title,
+            kind = timedKind,
+            onFinished = {
+                setDone(timedActivity.id, true)
+                timedId = null
+            },
+            onCancel = { timedId = null },
+            modifier = modifier
         )
-        Spacer(Modifier.height(16.dp))
+    } else {
+        Column(modifier = modifier.verticalScroll(rememberScrollState())) {
+            TextButton(onClick = onBack) { Text("← Routines") }
+            Text(routine.name, style = MaterialTheme.typography.headlineMedium, color = Aubergine)
+            Text(
+                "$doneCount of ${routine.activities.size} done",
+                style = MaterialTheme.typography.bodyMedium
+            )
+            Spacer(Modifier.height(16.dp))
 
-        SoftCard {
-            routine.activities.forEach { activity ->
-                val record = recordFor(activity.id)
-                val status = record?.status ?: ProgressStatus.PENDING
-                val isCurrent = activity.id == currentId
-                val doneAt = record?.completedAt
-                val subtitle =
-                    if (status == ProgressStatus.DONE && doneAt != null) {
-                        "Done · ${doneFormat.format(doneAt)}"
-                    } else {
-                        "${kindLabel(activity.kind)} · " +
-                                if (activity.required) "Required" else "Optional"
-                    }
+            SoftCard {
+                routine.activities.forEach { activity ->
+                    val record = recordFor(activity.id)
+                    val status = record?.status ?: ProgressStatus.PENDING
+                    val isCurrent = activity.id == currentId
+                    val doneAt = record?.completedAt
+                    val subtitle =
+                        if (status == ProgressStatus.DONE && doneAt != null) {
+                            "Done · ${doneFormat.format(doneAt)}"
+                        } else {
+                            "${kindLabel(activity.kind)} · " +
+                                    if (activity.required) "Required" else "Optional"
+                        }
+                    val interactive = activity.kind == ActivityKind.SimpleAction ||
+                            activity.kind is ActivityKind.GuidedTimed
 
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(
-                            if (isCurrent) Oyster else Color.Transparent,
-                            RoundedCornerShape(12.dp)
-                        )
-                        .padding(8.dp)
-                ) {
-                    Text(
-                        when (status) {
-                            ProgressStatus.DONE -> "✅"
-                            ProgressStatus.SKIPPED -> "⏭️"
-                            else -> if (isCurrent) "▶️" else "⚪"
-                        },
-                        fontSize = 20.sp
-                    )
-                    Spacer(Modifier.width(12.dp))
-                    Column(modifier = Modifier.weight(1f)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(
+                                if (isCurrent) Oyster else Color.Transparent,
+                                RoundedCornerShape(12.dp)
+                            )
+                            .padding(8.dp)
+                    ) {
                         Text(
-                            activity.title,
-                            fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Normal
+                            when (status) {
+                                ProgressStatus.DONE -> "✅"
+                                ProgressStatus.SKIPPED -> "⏭️"
+                                else -> if (isCurrent) "▶️" else "⚪"
+                            },
+                            fontSize = 20.sp
                         )
-                        Text(
-                            subtitle,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    if (activity.kind == ActivityKind.SimpleAction) {
-                        if (status == ProgressStatus.DONE) {
+                        Spacer(Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                activity.title,
+                                fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Normal
+                            )
+                            Text(
+                                subtitle,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        if (!interactive) {
+                            Text("Soon", style = MaterialTheme.typography.bodySmall)
+                        } else if (status == ProgressStatus.DONE) {
                             TextButton(onClick = { setDone(activity.id, false) }) { Text("Undo") }
+                        } else if (activity.kind is ActivityKind.GuidedTimed) {
+                            Button(onClick = { timedId = activity.id }) { Text("Start") }
                         } else {
                             Button(onClick = { setDone(activity.id, true) }) { Text("Done") }
                         }
-                    } else {
-                        Text("Soon", style = MaterialTheme.typography.bodySmall)
                     }
+                    Spacer(Modifier.height(4.dp))
                 }
-                Spacer(Modifier.height(4.dp))
             }
         }
     }
