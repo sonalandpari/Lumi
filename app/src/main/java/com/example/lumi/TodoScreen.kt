@@ -26,6 +26,15 @@ private val fullFormat = SimpleDateFormat("d MMM, h:mm a", Locale.getDefault())
 
 private fun formatTime(millis: Long): String = fullFormat.format(millis)
 
+
+private fun normalize(title: String): String =
+    title.trim().lowercase().replace(Regex("\\s+"), " ")
+
+private fun isDuplicate(tasks: List<Task>, title: String, ignoreId: Long? = null): Boolean {
+    val wanted = normalize(title)
+    return tasks.any { !it.done && it.id != ignoreId && normalize(it.title) == wanted }
+}
+
 private fun startOfDay(millis: Long, plusDays: Int = 0): Long {
     val cal = Calendar.getInstance()
     cal.timeInMillis = millis
@@ -111,18 +120,24 @@ fun TodoScreen(modifier: Modifier = Modifier) {
             task = task,
             onDismiss = { editing = null },
             onSave = { title, description, reminderAt ->
-                scope.launch {
-                    val updated = task.copy(
-                        title = title,
-                        description = description,
-                        reminderAt = reminderAt,
-                        updatedAt = System.currentTimeMillis()
-                    )
-                    dao.update(updated)
-                    cancelTaskReminder(context, updated.id)
-                    scheduleTaskReminder(context, updated)
+                if (isDuplicate(tasks, title, task.id)) {
+                    Toast.makeText(
+                        context, "You already have a task with this name", Toast.LENGTH_SHORT
+                    ).show()
+                } else {
+                    scope.launch {
+                        val updated = task.copy(
+                            title = title,
+                            description = description,
+                            reminderAt = reminderAt,
+                            updatedAt = System.currentTimeMillis()
+                        )
+                        dao.update(updated)
+                        cancelTaskReminder(context, updated.id)
+                        scheduleTaskReminder(context, updated)
+                    }
+                    editing = null
                 }
-                editing = null
             }
         )
     }
@@ -158,8 +173,14 @@ fun TodoScreen(modifier: Modifier = Modifier) {
             Button(onClick = {
                 val title = newTitle.trim()
                 if (title.isNotEmpty()) {
-                    scope.launch { dao.insert(Task(title = title)) }
-                    newTitle = ""
+                    if (isDuplicate(tasks, title)) {
+                        Toast.makeText(
+                            context, "You already have this task", Toast.LENGTH_SHORT
+                        ).show()
+                    } else {
+                        scope.launch { dao.insert(Task(title = title)) }
+                        newTitle = ""
+                    }
                 }
             }) {
                 Text("Add")
