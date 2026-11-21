@@ -12,9 +12,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -40,41 +42,49 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         createChannel(this)
         setContent {
-            var inDetail by rememberSaveable { mutableStateOf(false) }
-            var selected by rememberSaveable { mutableIntStateOf(0) }
-
-            BackHandler(enabled = inDetail) { inDetail = false }
-
-            if (!inDetail) {
-                DashboardScreen(onOpenDetailed = { inDetail = true })
-            } else {
-                Scaffold(
+            LumiTheme {
+                Surface(
                     modifier = Modifier.fillMaxSize(),
-                    bottomBar = {
-                        NavigationBar {
-                            Tab.entries.forEachIndexed { index, tab ->
-                                NavigationBarItem(
-                                    selected = selected == index,
-                                    onClick = { selected = index },
-                                    icon = { Text(tab.emoji) },
-                                    label = { Text(tab.label) }
-                                )
+                    color = MaterialTheme.colorScheme.background
+                ) {
+                    var inDetail by rememberSaveable { mutableStateOf(false) }
+                    var selected by rememberSaveable { mutableIntStateOf(0) }
+
+                    BackHandler(enabled = inDetail) { inDetail = false }
+
+                    if (!inDetail) {
+                        DashboardScreen(onOpenDetailed = { inDetail = true })
+                    } else {
+                        Scaffold(
+                            modifier = Modifier.fillMaxSize(),
+                            containerColor = MaterialTheme.colorScheme.background,
+                            bottomBar = {
+                                NavigationBar {
+                                    Tab.entries.forEachIndexed { index, tab ->
+                                        NavigationBarItem(
+                                            selected = selected == index,
+                                            onClick = { selected = index },
+                                            icon = { Text(tab.emoji) },
+                                            label = { Text(tab.label) }
+                                        )
+                                    }
+                                }
                             }
-                        }
-                    }
-                ) { innerPadding ->
-                    Box(
-                        modifier = Modifier
-                            .padding(innerPadding)
-                            .statusBarsPadding()
-                            .imePadding()
-                            .padding(16.dp)
-                    ) {
-                        when (Tab.entries[selected]) {
-                            Tab.TODO -> TodoScreen()
-                            Tab.INVENTORY -> PlaceholderScreen("Inventory")
-                            Tab.ROUTINES -> PlaceholderScreen("Routines")
-                            Tab.DEV -> DevToolsScreen()
+                        ) { innerPadding ->
+                            Box(
+                                modifier = Modifier
+                                    .padding(innerPadding)
+                                    .statusBarsPadding()
+                                    .imePadding()
+                                    .padding(16.dp)
+                            ) {
+                                when (Tab.entries[selected]) {
+                                    Tab.TODO -> TodoScreen()
+                                    Tab.INVENTORY -> PlaceholderScreen("Inventory")
+                                    Tab.ROUTINES -> PlaceholderScreen("Routines")
+                                    Tab.DEV -> DevToolsScreen()
+                                }
+                            }
                         }
                     }
                 }
