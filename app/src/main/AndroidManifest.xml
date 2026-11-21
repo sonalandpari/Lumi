@@ -38,6 +38,7 @@
             </intent-filter>
         </receiver>
         <receiver android:name=".TaskReminderReceiver" android:exported="false" />
+        <receiver android:name=".TaskActionReceiver" android:exported="false" />
 
     </application>
 

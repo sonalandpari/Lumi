@@ -7,17 +7,95 @@ import android.app.TimePickerDialog
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import java.util.Calendar
+
+const val ACTION_DONE = "com.example.lumi.ACTION_DONE"
+const val ACTION_LATER = "com.example.lumi.ACTION_LATER"
+const val SNOOZE_MILLIS = 30 * 60 * 1000L
+
+private fun requestCode(taskId: Long): Int = 1000 + taskId.toInt()
+private fun notificationId(taskId: Long): Int = 5000 + taskId.toInt()
 
 class TaskReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val taskId = intent.getLongExtra("taskId", -1L)
-        val title = intent.getStringExtra("title") ?: "your task"
-        showNotification(context, "Hey! Don't forget: $title", 5000 + taskId.toInt())
+        val at = intent.getLongExtra("at", -1L)
+        val pending = goAsync()
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                val task = AppDatabase.get(context).taskDao().getById(taskId)
+                // Only notify if the task still exists, is open, and this alarm is its current reminder
+                if (task != null && !task.done && task.reminderAt == at) {
+                    showTaskNotification(context, task)
+                }
+            } finally {
+                pending.finish()
+            }
+        }
     }
 }
 
-private fun requestCode(taskId: Long): Int = 1000 + taskId.toInt()
+class TaskActionReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        val taskId = intent.getLongExtra("taskId", -1L)
+        val action = intent.action
+        val pending = goAsync()
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                val dao = AppDatabase.get(context).taskDao()
+                val task = dao.getById(taskId)
+                if (task != null && !task.done) {
+                    val now = System.currentTimeMillis()
+                    when (action) {
+                        ACTION_DONE -> {
+                            dao.update(task.copy(done = true, updatedAt = now, completedAt = now))
+                            cancelTaskReminder(context, taskId)
+                        }
+                        ACTION_LATER -> {
+                            val updated = task.copy(reminderAt = now + SNOOZE_MILLIS, updatedAt = now)
+                            dao.update(updated)
+                            scheduleTaskReminder(context, updated)
+                        }
+                    }
+                }
+            } finally {
+                NotificationManagerCompat.from(context).cancel(notificationId(taskId))
+                pending.finish()
+            }
+        }
+    }
+}
+
+fun showTaskNotification(context: Context, task: Task) {
+    fun actionIntent(code: Int, action: String): PendingIntent {
+        val intent = Intent(context, TaskActionReceiver::class.java)
+            .setAction(action)
+            .putExtra("taskId", task.id)
+        return PendingIntent.getBroadcast(
+            context, code, intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+    }
+
+    val notification = NotificationCompat.Builder(context, CHANNEL_ID)
+        .setSmallIcon(android.R.drawable.ic_dialog_info)
+        .setContentTitle("Lumi")
+        .setContentText("Hey! Don't forget: ${task.title}")
+        .setPriority(NotificationCompat.PRIORITY_HIGH)
+        .addAction(0, "Already Done!", actionIntent(20000 + task.id.toInt() * 2, ACTION_DONE))
+        .addAction(0, "Later", actionIntent(20001 + task.id.toInt() * 2, ACTION_LATER))
+        .build()
+    try {
+        NotificationManagerCompat.from(context).notify(notificationId(task.id), notification)
+    } catch (e: SecurityException) {
+        // notification permission missing
+    }
+}
 
 fun scheduleTaskReminder(context: Context, task: Task) {
     val at = task.reminderAt ?: return
@@ -25,7 +103,7 @@ fun scheduleTaskReminder(context: Context, task: Task) {
     val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
     val intent = Intent(context, TaskReminderReceiver::class.java)
         .putExtra("taskId", task.id)
-        .putExtra("title", task.title)
+        .putExtra("at", at)
     val pending = PendingIntent.getBroadcast(
         context, requestCode(task.id), intent,
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
