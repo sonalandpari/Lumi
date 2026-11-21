@@ -90,6 +90,7 @@ fun TodoScreen(modifier: Modifier = Modifier) {
     val tasks by remember { dao.observeAll() }.collectAsState(initial = emptyList())
     var now by remember { mutableStateOf(System.currentTimeMillis()) }
     var newTitle by remember { mutableStateOf("") }
+    var newReminder by remember { mutableStateOf<Long?>(null) }
     var expandedId by remember { mutableStateOf<Long?>(null) }
     var editing by remember { mutableStateOf<Task?>(null) }
     var deleting by remember { mutableStateOf<Task?>(null) }
@@ -161,12 +162,15 @@ fun TodoScreen(modifier: Modifier = Modifier) {
     }
 
     Column(modifier = modifier) {
+        TodoHeader()
+        Spacer(Modifier.height(12.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(
                 value = newTitle,
                 onValueChange = { newTitle = it },
-                label = { Text("New task") },
+                label = { Text("What needs doing?") },
                 singleLine = true,
+                shape = RoundedCornerShape(24.dp),
                 modifier = Modifier.weight(1f)
             )
             Spacer(Modifier.width(8.dp))
@@ -178,12 +182,38 @@ fun TodoScreen(modifier: Modifier = Modifier) {
                             context, "You already have this task", Toast.LENGTH_SHORT
                         ).show()
                     } else {
-                        scope.launch { dao.insert(Task(title = title)) }
+                        val reminder = newReminder
+                        scope.launch {
+                            val id = dao.insert(Task(title = title, reminderAt = reminder))
+                            scheduleTaskReminder(
+                                context,
+                                Task(id = id, title = title, reminderAt = reminder)
+                            )
+                        }
                         newTitle = ""
+                        newReminder = null
                     }
                 }
             }) {
                 Text("Add")
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = {
+                pickDateTime(context, newReminder) { picked ->
+                    if (picked <= System.currentTimeMillis()) {
+                        Toast.makeText(
+                            context, "Pick a time in the future", Toast.LENGTH_SHORT
+                        ).show()
+                    } else {
+                        newReminder = picked
+                    }
+                }
+            }) {
+                Text(newReminder?.let { "⏰ ${formatTime(it)}" } ?: "⏰ Set reminder")
+            }
+            if (newReminder != null) {
+                TextButton(onClick = { newReminder = null }) { Text("Clear") }
             }
         }
 
