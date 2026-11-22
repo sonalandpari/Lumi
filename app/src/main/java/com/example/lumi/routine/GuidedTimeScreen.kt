@@ -1,4 +1,4 @@
-package com.example.lumi
+package com.example.lumi.routine
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
@@ -12,6 +12,9 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.lumi.Aubergine
+import com.example.lumi.Rose
+import com.example.lumi.SoftCard
 import kotlinx.coroutines.delay
 
 private enum class TimerPhase { COUNTDOWN, RUNNING, FINISHED }
@@ -99,6 +102,7 @@ fun GuidedTimedScreen(
                             color = Rose
                         )
                     }
+
                     TimerPhase.RUNNING -> {
                         val section = kind.sections[sectionIndex]
                         Text(
@@ -122,6 +126,7 @@ fun GuidedTimedScreen(
                             modifier = Modifier.fillMaxWidth()
                         )
                     }
+
                     TimerPhase.FINISHED -> {
                         Text(
                             "All done! 🦷",
@@ -150,6 +155,7 @@ fun GuidedTimedScreen(
                     TimerPhase.COUNTDOWN -> "⚪"
                     TimerPhase.RUNNING ->
                         if (i < sectionIndex) "✅" else if (i == sectionIndex) "▶️" else "⚪"
+
                     TimerPhase.FINISHED -> "✅"
                 }
                 Row(

@@ -1,4 +1,4 @@
-package com.example.lumi
+package com.example.lumi.inventory
 
 data class Outfit(
     val id: String,

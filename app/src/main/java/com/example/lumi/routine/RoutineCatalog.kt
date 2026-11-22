@@ -1,4 +1,4 @@
-package com.example.lumi
+package com.example.lumi.routine
 
 import java.util.Calendar
 

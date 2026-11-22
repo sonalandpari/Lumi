@@ -1,4 +1,4 @@
-package com.example.lumi
+package com.example.lumi.todo
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -30,7 +30,7 @@ fun TodoHeader(modifier: Modifier = Modifier) {
         Text("🦊", fontSize = 48.sp)
         Spacer(Modifier.width(12.dp))
         Column {
-            Text("To-Do", style = MaterialTheme.typography.headlineMedium, color = Aubergine)
+            Text("To-Do", style = MaterialTheme.typography.headlineMedium, color = _root_ide_package_.com.example.lumi.Aubergine)
             Text(date, style = MaterialTheme.typography.bodyMedium)
             Text(
                 "Let's get a few things done.",
@@ -44,5 +44,5 @@ fun TodoHeader(modifier: Modifier = Modifier) {
 @Preview(showBackground = true, backgroundColor = 0xFFF3DEE7)
 @Composable
 fun TodoHeaderPreview() {
-    LumiTheme { TodoHeader(modifier = Modifier.padding(16.dp)) }
+    _root_ide_package_.com.example.lumi.LumiTheme { TodoHeader(modifier = Modifier.padding(16.dp)) }
 }

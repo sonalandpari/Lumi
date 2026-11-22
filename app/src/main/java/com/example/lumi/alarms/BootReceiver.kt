@@ -1,4 +1,4 @@
-package com.example.lumi
+package com.example.lumi.alarms
 
 import android.content.BroadcastReceiver
 import android.content.Context

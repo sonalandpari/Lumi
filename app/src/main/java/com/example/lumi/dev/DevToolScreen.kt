@@ -1,4 +1,4 @@
-package com.example.lumi
+package com.example.lumi.dev
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -18,6 +18,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import androidx.compose.runtime.rememberCoroutineScope
+import com.example.lumi.alarms.scheduleAll
+import com.example.lumi.alarms.scheduleTestAlarm
+import com.example.lumi.alarms.scheduleTestAt
+import com.example.lumi.inventory.OutfitCarouselScreen
+import com.example.lumi.inventory.outfitProvider
+import com.example.lumi.routine.RoutineCatalog
+import com.example.lumi.routine.runRoutinesSelfTest
+import com.example.lumi.showTestNotification
 import kotlinx.coroutines.launch
 @Composable
 fun DevToolsScreen(modifier: Modifier = Modifier) {

@@ -1,4 +1,4 @@
-package com.example.lumi
+package com.example.lumi.routine
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -15,6 +15,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.lumi.Aubergine
+import com.example.lumi.inventory.OutfitCarouselScreen
+import com.example.lumi.Oyster
+import com.example.lumi.SoftCard
+import com.example.lumi.inventory.outfitProvider
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Locale
@@ -201,27 +206,54 @@ fun RoutineSessionScreen(
                         when (activity.kind) {
                             is ActivityKind.InventorySelection ->
                                 if (status == ProgressStatus.DONE) {
-                                    TextButton(onClick = { carouselId = activity.id }) { Text("Change") }
+                                    TextButton(onClick = {
+                                        carouselId = activity.id
+                                    }) { Text("Change") }
                                 } else {
-                                    Button(onClick = { carouselId = activity.id }) { Text("Choose") }
+                                    Button(onClick = {
+                                        carouselId = activity.id
+                                    }) { Text("Choose") }
                                 }
+
                             is ActivityKind.GuidedTimed ->
                                 if (status == ProgressStatus.DONE) {
-                                    TextButton(onClick = { setDone(activity.id, false) }) { Text("Undo") }
+                                    TextButton(onClick = {
+                                        setDone(
+                                            activity.id,
+                                            false
+                                        )
+                                    }) { Text("Undo") }
                                 } else {
                                     Button(onClick = { timedId = activity.id }) { Text("Start") }
                                 }
+
                             is ActivityKind.Checklist ->
                                 if (status == ProgressStatus.DONE) {
-                                    TextButton(onClick = { setDone(activity.id, false) }) { Text("Undo") }
+                                    TextButton(onClick = {
+                                        setDone(
+                                            activity.id,
+                                            false
+                                        )
+                                    }) { Text("Undo") }
                                 } else {
                                     Button(onClick = { checklistId = activity.id }) { Text("Open") }
                                 }
+
                             ActivityKind.SimpleAction ->
                                 if (status == ProgressStatus.DONE) {
-                                    TextButton(onClick = { setDone(activity.id, false) }) { Text("Undo") }
+                                    TextButton(onClick = {
+                                        setDone(
+                                            activity.id,
+                                            false
+                                        )
+                                    }) { Text("Undo") }
                                 } else {
-                                    Button(onClick = { setDone(activity.id, true) }) { Text("Done") }
+                                    Button(onClick = {
+                                        setDone(
+                                            activity.id,
+                                            true
+                                        )
+                                    }) { Text("Done") }
                                 }
                         }
                     }

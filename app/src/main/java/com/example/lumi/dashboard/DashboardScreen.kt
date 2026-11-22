@@ -1,4 +1,4 @@
-package com.example.lumi
+package com.example.lumi.dashboard
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer

@@ -1,4 +1,4 @@
-package com.example.lumi
+package com.example.lumi.todo
 
 import android.widget.Toast
 import androidx.compose.foundation.background
@@ -284,11 +284,11 @@ private fun TaskSection(
     onEdit: (Task) -> Unit,
     onDelete: (Task) -> Unit
 ) {
-    SoftCard {
+    _root_ide_package_.com.example.lumi.SoftCard {
         Text(
             "${section.emoji} ${section.name} (${section.tasks.count { !it.done }})",
             style = MaterialTheme.typography.titleMedium,
-            color = Aubergine,
+            color = _root_ide_package_.com.example.lumi.Aubergine,
             modifier = Modifier.padding(bottom = 4.dp)
         )
         section.tasks.forEach { task ->
@@ -308,11 +308,11 @@ private fun TaskSection(
 @Composable
 fun OverdueBadge() {
     Box(
-        modifier = Modifier
-            .background(Oyster, RoundedCornerShape(50))
+        modifier = _root_ide_package_.androidx.compose.ui.Modifier.Companion
+            .background(_root_ide_package_.com.example.lumi.Oyster, RoundedCornerShape(50))
             .padding(horizontal = 8.dp, vertical = 2.dp)
     ) {
-        Text("Overdue", style = MaterialTheme.typography.labelSmall, color = Aubergine)
+        Text("Overdue", style = MaterialTheme.typography.labelSmall, color = _root_ide_package_.com.example.lumi.Aubergine)
     }
 }
 
@@ -354,7 +354,7 @@ fun TaskRow(
                     .clickable { onExpandToggle() },
                 contentAlignment = Alignment.Center
             ) {
-                Text(if (expanded) "▾" else "▸", color = Aubergine)
+                Text(if (expanded) "▾" else "▸", color = _root_ide_package_.com.example.lumi.Aubergine)
             }
         }
         if (expanded) {
@@ -457,7 +457,7 @@ fun TaskSectionsPreview() {
         Task(id = 5, title = "Organise desk", done = true, completedAt = now - hour),
         Task(id = 6, title = "Call home")
     )
-    LumiTheme {
+    _root_ide_package_.com.example.lumi.LumiTheme {
         TaskSections(
             tasks = sample,
             now = now,

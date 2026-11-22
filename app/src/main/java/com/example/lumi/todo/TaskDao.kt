@@ -1,4 +1,4 @@
-package com.example.lumi
+package com.example.lumi.todo
 
 import androidx.room.Dao
 import androidx.room.Delete

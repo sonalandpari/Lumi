@@ -1,4 +1,4 @@
-package com.example.lumi
+package com.example.lumi.routine
 
 import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
@@ -22,6 +22,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.example.lumi.Aubergine
+import com.example.lumi.SoftCard
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Calendar

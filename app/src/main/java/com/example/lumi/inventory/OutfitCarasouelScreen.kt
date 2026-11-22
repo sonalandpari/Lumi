@@ -1,4 +1,4 @@
-package com.example.lumi
+package com.example.lumi.inventory
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -26,6 +26,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.lumi.Aubergine
+import com.example.lumi.Oyster
+import com.example.lumi.SoftCard
 import kotlin.math.absoluteValue
 
 @Composable

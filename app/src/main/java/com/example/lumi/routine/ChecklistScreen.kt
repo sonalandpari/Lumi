@@ -1,4 +1,4 @@
-package com.example.lumi
+package com.example.lumi.routine
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
@@ -12,6 +12,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.lumi.Aubergine
+import com.example.lumi.SoftCard
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Locale

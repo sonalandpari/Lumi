@@ -1,4 +1,4 @@
-package com.example.lumi
+package com.example.lumi.routine
 
 import androidx.room.Dao
 import androidx.room.Entity

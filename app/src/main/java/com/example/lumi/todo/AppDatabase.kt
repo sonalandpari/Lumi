@@ -1,4 +1,4 @@
-package com.example.lumi
+package com.example.lumi.todo
 
 import android.content.Context
 import androidx.room.Database

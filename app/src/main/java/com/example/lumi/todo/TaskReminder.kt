@@ -1,4 +1,4 @@
-package com.example.lumi
+package com.example.lumi.todo
 
 import android.app.AlarmManager
 import android.app.DatePickerDialog
@@ -22,7 +22,7 @@ const val FOLLOW_UP_MILLIS = 15 * 60 * 1000L
 const val EXTRA_OPEN_TODO = "open_todo"
 
 fun openAppIntent(context: Context, requestCode: Int, openTodo: Boolean): PendingIntent {
-    val intent = Intent(context, MainActivity::class.java)
+    val intent = Intent(context, _root_ide_package_.com.example.lumi.MainActivity::class.java)
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         .putExtra(EXTRA_OPEN_TODO, openTodo)
     return PendingIntent.getActivity(
@@ -35,7 +35,7 @@ private fun requestCode(taskId: Long): Int = 1000 + taskId.toInt()
 private fun followUpCode(taskId: Long): Int = 100000 + taskId.toInt()
 private fun notificationId(taskId: Long): Int = 5000 + taskId.toInt()
 
-class TaskReminderReceiver : BroadcastReceiver() {
+class TaskReminderReceiver : android.content.BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val taskId = intent.getLongExtra("taskId", -1L)
         val at = intent.getLongExtra("at", -1L)
@@ -56,7 +56,7 @@ class TaskReminderReceiver : BroadcastReceiver() {
     }
 }
 
-class TaskActionReceiver : BroadcastReceiver() {
+class TaskActionReceiver : android.content.BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val taskId = intent.getLongExtra("taskId", -1L)
         val action = intent.action
@@ -100,7 +100,9 @@ fun showTaskNotification(context: Context, task: Task, followUp: Boolean = false
     }
 
     val text = if (followUp) "Still waiting: ${task.title}" else "Hey! Don't forget: ${task.title}"
-    val notification = NotificationCompat.Builder(context, CHANNEL_ID)
+    val notification = NotificationCompat.Builder(context,
+        _root_ide_package_.com.example.lumi.CHANNEL_ID
+    )
         .setSmallIcon(android.R.drawable.ic_dialog_info)
         .setContentTitle("Lumi")
         .setContentText(text)

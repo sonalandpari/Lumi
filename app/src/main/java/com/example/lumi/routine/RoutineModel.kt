@@ -1,4 +1,4 @@
-package com.example.lumi
+package com.example.lumi.routine
 
 // Routine DEFINITIONS: fixed configuration. Using the app never changes these.
 // Every id is a stable text id; history stored later refers to these ids.

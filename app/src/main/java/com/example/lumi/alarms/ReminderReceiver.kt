@@ -1,5 +1,6 @@
-package com.example.lumi
+package com.example.lumi.alarms
 
+import android.R
 import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
@@ -7,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import com.example.lumi.CHANNEL_ID
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
@@ -30,7 +32,7 @@ class ReminderReceiver : BroadcastReceiver() {
 
 fun showNotification(context: Context, text: String, notificationId: Int) {
     val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-        .setSmallIcon(android.R.drawable.ic_dialog_info)
+        .setSmallIcon(R.drawable.ic_dialog_info)
         .setContentTitle("Lumi")
         .setContentText(text)
         .setPriority(NotificationCompat.PRIORITY_HIGH)
