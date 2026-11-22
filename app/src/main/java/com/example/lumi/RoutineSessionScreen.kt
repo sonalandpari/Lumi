@@ -41,8 +41,12 @@ fun RoutineSessionScreen(
     val records by remember(sessionId) { dao.observeProgress(sessionId) }
         .collectAsState(initial = emptyList())
     var timedId by remember { mutableStateOf<String?>(null) }
+    var checklistId by remember { mutableStateOf<String?>(null) }
+    var carouselId by remember { mutableStateOf<String?>(null) }
 
-    BackHandler(enabled = timedId == null) { onBack() }
+    BackHandler(enabled = timedId == null && checklistId == null && carouselId == null) {
+        onBack()
+    }
 
     fun recordFor(activityId: String): ProgressRecord? =
         records.firstOrNull { it.activityId == activityId && it.stepId == null }
@@ -61,6 +65,22 @@ fun RoutineSessionScreen(
         }
     }
 
+    // Saves the chosen outfit on the Dressing activity and marks it done
+    fun setOutfit(activityId: String, outfitId: String) {
+        val record = recordFor(activityId) ?: return
+        scope.launch {
+            val now = System.currentTimeMillis()
+            dao.updateProgress(
+                record.copy(
+                    status = ProgressStatus.DONE,
+                    choice = outfitId,
+                    updatedAt = now,
+                    completedAt = now
+                )
+            )
+        }
+    }
+
     val currentId = routine.activities.firstOrNull {
         (recordFor(it.id)?.status ?: ProgressStatus.PENDING) == ProgressStatus.PENDING
     }?.id
@@ -68,6 +88,9 @@ fun RoutineSessionScreen(
 
     val timedActivity = routine.activities.firstOrNull { it.id == timedId }
     val timedKind = timedActivity?.kind as? ActivityKind.GuidedTimed
+    val checklistActivity = routine.activities.firstOrNull { it.id == checklistId }
+    val checklistKind = checklistActivity?.kind as? ActivityKind.Checklist
+    val carouselActivity = routine.activities.firstOrNull { it.id == carouselId }
 
     if (timedActivity != null && timedKind != null) {
         GuidedTimedScreen(
@@ -78,6 +101,37 @@ fun RoutineSessionScreen(
                 timedId = null
             },
             onCancel = { timedId = null },
+            modifier = modifier
+        )
+    } else if (checklistActivity != null && checklistKind != null) {
+        ChecklistScreen(
+            sessionId = sessionId,
+            activityId = checklistActivity.id,
+            title = checklistActivity.title,
+            steps = checklistKind.steps,
+            onDone = {
+                setDone(checklistActivity.id, true)
+                checklistId = null
+            },
+            onBack = { checklistId = null },
+            modifier = modifier
+        )
+    } else if (carouselActivity != null) {
+        OutfitCarouselScreen(
+            outfits = outfitProvider.outfits(),
+            onChosen = { outfit ->
+                setOutfit(carouselActivity.id, outfit.id)
+                // Natural flow: continue into the next activity if it is an unfinished checklist
+                val index = routine.activities.indexOfFirst { it.id == carouselActivity.id }
+                val next = routine.activities.getOrNull(index + 1)
+                carouselId = null
+                if (next != null && next.kind is ActivityKind.Checklist &&
+                    recordFor(next.id)?.status != ProgressStatus.DONE
+                ) {
+                    checklistId = next.id
+                }
+            },
+            onCancel = { carouselId = null },
             modifier = modifier
         )
     } else {
@@ -96,15 +150,23 @@ fun RoutineSessionScreen(
                     val status = record?.status ?: ProgressStatus.PENDING
                     val isCurrent = activity.id == currentId
                     val doneAt = record?.completedAt
+                    val stepsTicked = records.count {
+                        it.activityId == activity.id && it.stepId != null &&
+                                it.status == ProgressStatus.DONE
+                    }
+                    val outfitName = if (activity.kind is ActivityKind.InventorySelection) {
+                        outfitProvider.outfits().firstOrNull { it.id == record?.choice }
+                            ?.let { "${it.emoji} ${it.name}" }
+                    } else null
                     val subtitle =
                         if (status == ProgressStatus.DONE && doneAt != null) {
-                            "Done · ${doneFormat.format(doneAt)}"
+                            "${outfitName ?: "Done"} · ${doneFormat.format(doneAt)}"
                         } else {
                             "${kindLabel(activity.kind)} · " +
-                                    if (activity.required) "Required" else "Optional"
+                                    (if (activity.required) "Required" else "Optional") +
+                                    (if (activity.kind is ActivityKind.Checklist && stepsTicked > 0)
+                                        " · $stepsTicked steps ticked" else "")
                         }
-                    val interactive = activity.kind == ActivityKind.SimpleAction ||
-                            activity.kind is ActivityKind.GuidedTimed
 
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -136,14 +198,31 @@ fun RoutineSessionScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        if (!interactive) {
-                            Text("Soon", style = MaterialTheme.typography.bodySmall)
-                        } else if (status == ProgressStatus.DONE) {
-                            TextButton(onClick = { setDone(activity.id, false) }) { Text("Undo") }
-                        } else if (activity.kind is ActivityKind.GuidedTimed) {
-                            Button(onClick = { timedId = activity.id }) { Text("Start") }
-                        } else {
-                            Button(onClick = { setDone(activity.id, true) }) { Text("Done") }
+                        when (activity.kind) {
+                            is ActivityKind.InventorySelection ->
+                                if (status == ProgressStatus.DONE) {
+                                    TextButton(onClick = { carouselId = activity.id }) { Text("Change") }
+                                } else {
+                                    Button(onClick = { carouselId = activity.id }) { Text("Choose") }
+                                }
+                            is ActivityKind.GuidedTimed ->
+                                if (status == ProgressStatus.DONE) {
+                                    TextButton(onClick = { setDone(activity.id, false) }) { Text("Undo") }
+                                } else {
+                                    Button(onClick = { timedId = activity.id }) { Text("Start") }
+                                }
+                            is ActivityKind.Checklist ->
+                                if (status == ProgressStatus.DONE) {
+                                    TextButton(onClick = { setDone(activity.id, false) }) { Text("Undo") }
+                                } else {
+                                    Button(onClick = { checklistId = activity.id }) { Text("Open") }
+                                }
+                            ActivityKind.SimpleAction ->
+                                if (status == ProgressStatus.DONE) {
+                                    TextButton(onClick = { setDone(activity.id, false) }) { Text("Undo") }
+                                } else {
+                                    Button(onClick = { setDone(activity.id, true) }) { Text("Done") }
+                                }
                         }
                     }
                     Spacer(Modifier.height(4.dp))

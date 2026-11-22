@@ -1,5 +1,9 @@
 package com.example.lumi
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
@@ -23,6 +27,20 @@ fun DevToolsScreen(modifier: Modifier = Modifier) {
         ActivityResultContracts.RequestPermission()
     ) { granted ->
         if (granted) showTestNotification(context)
+    }
+
+    var showCarousel by remember { mutableStateOf(false) }
+    if (showCarousel) {
+        OutfitCarouselScreen(
+            outfits = outfitProvider.outfits(),
+            onChosen = {
+                Toast.makeText(context, "Chose ${it.name}", Toast.LENGTH_SHORT).show()
+                showCarousel = false
+            },
+            onCancel = { showCarousel = false },
+            modifier = modifier
+        )
+        return
     }
 
     Column(modifier = modifier) {
@@ -67,6 +85,10 @@ fun DevToolsScreen(modifier: Modifier = Modifier) {
             }
         }) {
             Text("Test routines storage")
+        }
+
+        Button(onClick = { showCarousel = true }) {
+            Text("Test outfit carousel")
         }
     }
 }

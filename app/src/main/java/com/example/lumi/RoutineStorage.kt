@@ -40,6 +40,7 @@ data class ProgressRecord(
     val stepId: String? = null,
     val status: String = ProgressStatus.PENDING,
     val skipReason: String? = null,
+    val choice: String? = null,
     val updatedAt: Long = System.currentTimeMillis(),
     val completedAt: Long? = null
 )
@@ -97,4 +98,7 @@ interface RoutineDao {
 
     @Query("DELETE FROM tracked_entries WHERE trackedKey = :key")
     suspend fun deleteTracked(key: String)
+
+    @Query("DELETE FROM tracked_entries WHERE trackedKey = :key AND sessionId = :sessionId")
+    suspend fun deleteTrackedForSession(key: String, sessionId: Long)
 }

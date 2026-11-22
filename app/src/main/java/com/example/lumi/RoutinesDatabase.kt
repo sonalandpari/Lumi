@@ -7,7 +7,7 @@ import androidx.room.RoomDatabase
 
 @Database(
     entities = [RoutineSession::class, ProgressRecord::class, TrackedEntry::class],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 abstract class RoutinesDatabase : RoomDatabase() {
