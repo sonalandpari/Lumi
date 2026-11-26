@@ -37,8 +37,8 @@
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
-        <receiver android:name=".TaskReminderReceiver" android:exported="false" />
-        <receiver android:name=".TaskActionReceiver" android:exported="false" />
+        <receiver android:name=".todo.TaskReminderReceiver" android:exported="false" />
+        <receiver android:name=".todo.TaskActionReceiver" android:exported="false" />
 
     </application>
 
