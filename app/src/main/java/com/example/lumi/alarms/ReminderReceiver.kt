@@ -9,6 +9,7 @@ import android.content.Intent
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.example.lumi.CHANNEL_ID
+import com.example.lumi.todo.openAppIntent
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale

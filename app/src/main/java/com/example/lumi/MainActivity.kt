@@ -30,6 +30,8 @@ import androidx.core.app.NotificationManagerCompat
 import com.example.lumi.dashboard.DashboardScreen
 import com.example.lumi.dev.DevToolsScreen
 import com.example.lumi.routine.RoutinesScreen
+import com.example.lumi.todo.EXTRA_OPEN_TODO
+import com.example.lumi.todo.TodoScreen
 import com.example.lumi.ui.theme.PlaceholderScreen
 
 const val CHANNEL_ID = "chores"
