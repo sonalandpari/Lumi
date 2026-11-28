@@ -27,6 +27,11 @@ object InventoryCatalog {
         item("Moisturiser"),
         item("Shampoo"),
         item("Detergent"),
+        item ("Tooth Paste"),
+        item ("Tooth Brush"),
+        item ("Soap"),
+        item ("Multani Mitti"),
+
         // Add more below, one per line. Example: item("Toothpaste"),
     )
 
