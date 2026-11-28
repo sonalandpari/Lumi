@@ -1,12 +1,16 @@
 package com.example.lumi.inventory
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
@@ -26,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.example.lumi.Aubergine
+import com.example.lumi.Oyster
 import com.example.lumi.SoftCard
 import kotlinx.coroutines.launch
 
@@ -39,19 +44,31 @@ fun InventoryScreen(modifier: Modifier = Modifier) {
     val states by remember { dao.observeAll() }.collectAsState(initial = emptyList())
     var filter by remember { mutableStateOf(StatusFilter.ALL) }
 
-    val catalog = remember {
-        InventoryCatalog.items.filter { it.category == InventoryCategory.ESSENTIALS }
+    // Only essentials for now, keeping the group order from the catalog
+    val sections = remember {
+        InventoryCatalog.sections
+            .map { section ->
+                CatalogSection(
+                    section.name,
+                    section.items.filter { it.category == InventoryCategory.ESSENTIALS }
+                )
+            }
+            .filter { it.items.isNotEmpty() }
     }
+    val allItems = remember { sections.flatMap { it.items } }
     val stateById = states.associateBy { it.itemId }
     fun isEmpty(item: CatalogItem) = stateById[item.id]?.status == ItemStatus.EMPTY
-
-    val emptyCount = catalog.count { isEmpty(it) }
-    val availableCount = catalog.size - emptyCount
-    val shown = when (filter) {
-        StatusFilter.ALL -> catalog
-        StatusFilter.EMPTY -> catalog.filter { isEmpty(it) }
-        StatusFilter.AVAILABLE -> catalog.filter { !isEmpty(it) }
+    fun matches(item: CatalogItem) = when (filter) {
+        StatusFilter.ALL -> true
+        StatusFilter.EMPTY -> isEmpty(item)
+        StatusFilter.AVAILABLE -> !isEmpty(item)
     }
+
+    val emptyCount = allItems.count { isEmpty(it) }
+    val availableCount = allItems.size - emptyCount
+    val visibleSections = sections
+        .map { it to it.items.filter { item -> matches(item) } }
+        .filter { it.second.isNotEmpty() }
 
     fun toggle(item: CatalogItem) {
         scope.launch {
@@ -82,7 +99,7 @@ fun InventoryScreen(modifier: Modifier = Modifier) {
             FilterChip(
                 selected = filter == StatusFilter.ALL,
                 onClick = { filter = StatusFilter.ALL },
-                label = { Text("All (${catalog.size})") }
+                label = { Text("All (${allItems.size})") }
             )
             FilterChip(
                 selected = filter == StatusFilter.EMPTY,
@@ -98,23 +115,43 @@ fun InventoryScreen(modifier: Modifier = Modifier) {
         Spacer(Modifier.height(12.dp))
 
         Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-            if (catalog.isEmpty()) {
+            if (allItems.isEmpty()) {
                 Text("Your list is empty. Add items in InventoryCatalog.kt, then press Run.")
-            } else if (shown.isEmpty()) {
+            } else if (visibleSections.isEmpty()) {
                 Text("Nothing here.")
             } else {
-                SoftCard {
-                    shown.forEachIndexed { index, item ->
-                        if (index > 0) HorizontalDivider()
-                        ItemRow(
-                            item = item,
-                            isEmpty = isEmpty(item),
-                            onToggle = { toggle(item) }
-                        )
+                visibleSections.forEach { (section, sectionItems) ->
+                    GroupLabel(section.name)
+                    Spacer(Modifier.height(6.dp))
+                    SoftCard {
+                        sectionItems.forEachIndexed { index, item ->
+                            if (index > 0) HorizontalDivider()
+                            ItemRow(
+                                item = item,
+                                isEmpty = isEmpty(item),
+                                onToggle = { toggle(item) }
+                            )
+                        }
                     }
+                    Spacer(Modifier.height(16.dp))
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun GroupLabel(name: String) {
+    Box(
+        modifier = Modifier
+            .background(Oyster, RoundedCornerShape(50))
+            .padding(horizontal = 12.dp, vertical = 4.dp)
+    ) {
+        Text(
+            name.uppercase(),
+            style = MaterialTheme.typography.labelLarge,
+            color = Aubergine
+        )
     }
 }
 
