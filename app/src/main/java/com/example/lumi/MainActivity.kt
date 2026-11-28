@@ -33,6 +33,17 @@ import com.example.lumi.routine.RoutinesScreen
 import com.example.lumi.todo.EXTRA_OPEN_TODO
 import com.example.lumi.todo.TodoScreen
 import com.example.lumi.ui.theme.PlaceholderScreen
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.LaunchedEffect
+import androidx.core.content.ContextCompat
+import com.example.lumi.alarms.rearmAll
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 const val CHANNEL_ID = "chores"
 
@@ -47,6 +58,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         createChannel(this)
+        CoroutineScope(Dispatchers.IO).launch { rearmAll(applicationContext) }
         setContent {
             LumiTheme {
                 Surface(
@@ -57,6 +69,18 @@ class MainActivity : ComponentActivity() {
                         mutableStateOf(intent.getBooleanExtra(EXTRA_OPEN_TODO, false))
                     }
                     var selected by rememberSaveable { mutableIntStateOf(0) }
+                    val notificationLauncher = rememberLauncherForActivityResult(
+                        ActivityResultContracts.RequestPermission()
+                    ) { }
+                    LaunchedEffect(Unit) {
+                        if (Build.VERSION.SDK_INT >= 33 &&
+                            ContextCompat.checkSelfPermission(
+                                this@MainActivity, Manifest.permission.POST_NOTIFICATIONS
+                            ) != PackageManager.PERMISSION_GRANTED
+                        ) {
+                            notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        }
+                    }
 
                     BackHandler(enabled = inDetail) { inDetail = false }
 

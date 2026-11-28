@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.first
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
+import androidx.core.app.NotificationManagerCompat
 
 // Takes what you typed, works out what it means, does it, and returns Lumi's reply
 suspend fun handleMessage(context: Context, text: String): String {
@@ -41,7 +42,13 @@ private suspend fun addReminder(
     )
     val whenText = describeTime(command.atMillis, now)
     val note = command.note?.let { " $it" } ?: ""
-    return "Done! I'll remind you to ${command.title} $whenText ✅$note"
+    val warning = if (NotificationManagerCompat.from(context).areNotificationsEnabled()) {
+        ""
+    } else {
+        "\n⚠️ Notifications are turned off for Lumi, so you won't see this reminder. " +
+                "Turn them on in Settings → Apps → Lumi → Notifications."
+    }
+    return "Done! I'll remind you to ${command.title} $whenText ✅$note$warning"
 }
 
 private fun normalize(title: String): String =
