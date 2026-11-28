@@ -41,6 +41,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.LaunchedEffect
 import androidx.core.content.ContextCompat
 import com.example.lumi.alarms.rearmAll
+import com.example.lumi.inventory.InventoryScreen
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -112,7 +113,7 @@ class MainActivity : ComponentActivity() {
                             ) {
                                 when (Tab.entries[selected]) {
                                     Tab.TODO -> TodoScreen()
-                                    Tab.INVENTORY -> PlaceholderScreen("Inventory")
+                                    Tab.INVENTORY -> InventoryScreen()
                                     Tab.ROUTINES -> RoutinesScreen()
                                     Tab.DEV -> DevToolsScreen()
                                 }
