@@ -1,12 +1,10 @@
 package com.example.lumi.inventory
 
 import androidx.room.Dao
-import androidx.room.Delete
 import androidx.room.Entity
-import androidx.room.Insert
 import androidx.room.PrimaryKey
 import androidx.room.Query
-import androidx.room.Update
+import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
 
 object InventoryCategory {
@@ -19,14 +17,12 @@ object ItemStatus {
     // "LOW" can be added later without changing the database
 }
 
-@Entity(tableName = "inventory_items")
-data class InventoryItem(
-    @PrimaryKey(autoGenerate = true) val id: Long = 0,
-    val name: String,
-    val category: String = InventoryCategory.ESSENTIALS,
+// Only the changing part is stored. What the items are lives in InventoryCatalog.
+// An item with no row here counts as Available.
+@Entity(tableName = "item_states")
+data class ItemState(
+    @PrimaryKey val itemId: String,
     val status: String = ItemStatus.AVAILABLE,
-    val note: String = "",
-    val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis(),
     val lastEmptiedAt: Long? = null,
     val lastRestockedAt: Long? = null
@@ -34,19 +30,13 @@ data class InventoryItem(
 
 @Dao
 interface InventoryDao {
-    @Query("SELECT * FROM inventory_items WHERE category = :category ORDER BY name COLLATE NOCASE ASC")
-    fun observeCategory(category: String): Flow<List<InventoryItem>>
+    @Query("SELECT * FROM item_states")
+    fun observeAll(): Flow<List<ItemState>>
 
-    // For shopping mode later: everything that is empty, across all categories
-    @Query("SELECT * FROM inventory_items WHERE status = 'EMPTY' ORDER BY category, name COLLATE NOCASE ASC")
-    fun observeEmpty(): Flow<List<InventoryItem>>
+    // For shopping mode later: the ids of everything that is empty
+    @Query("SELECT * FROM item_states WHERE status = 'EMPTY'")
+    fun observeEmpty(): Flow<List<ItemState>>
 
-    @Insert
-    suspend fun insert(item: InventoryItem): Long
-
-    @Update
-    suspend fun update(item: InventoryItem)
-
-    @Delete
-    suspend fun delete(item: InventoryItem)
+    @Upsert
+    suspend fun upsert(state: ItemState)
 }
