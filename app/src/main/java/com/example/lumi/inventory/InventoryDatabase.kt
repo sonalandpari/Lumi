@@ -10,16 +10,20 @@ import androidx.room.migration.AutoMigrationSpec
 
 // This database holds real data. It must never wipe itself.
 // Changes to its structure are made with migrations, using the exported schema files.
+//   1 -> 2: the item list moved into code (InventoryCatalog)
+//   2 -> 3: wear counts for clothes
 @Database(
     entities = [ItemState::class],
-    version = 2,
+    version = 3,
     exportSchema = true,
-    autoMigrations = [AutoMigration(from = 1, to = 2, spec = InventoryDatabase.Migration1To2::class)]
+    autoMigrations = [
+        AutoMigration(from = 1, to = 2, spec = InventoryDatabase.Migration1To2::class),
+        AutoMigration(from = 2, to = 3)
+    ]
 )
 abstract class InventoryDatabase : RoomDatabase() {
     abstract fun inventoryDao(): InventoryDao
 
-    // Version 1 stored the item list itself. From version 2 the list lives in InventoryCatalog.
     @DeleteTable(tableName = "inventory_items")
     class Migration1To2 : AutoMigrationSpec
 

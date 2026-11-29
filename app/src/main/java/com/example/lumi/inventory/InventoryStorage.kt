@@ -1,5 +1,6 @@
 package com.example.lumi.inventory
 
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Entity
 import androidx.room.PrimaryKey
@@ -9,15 +10,23 @@ import kotlinx.coroutines.flow.Flow
 
 object InventoryCategory {
     const val ESSENTIALS = "essentials"
+    const val CLOTHES = "clothes"
+}
+
+// How an item behaves
+object ItemKind {
+    const val CONSUMABLE = "CONSUMABLE" // Available / Empty
+    const val WEARABLE = "WEARABLE"     // Available / In use / Laundry
 }
 
 object ItemStatus {
     const val AVAILABLE = "AVAILABLE"
     const val EMPTY = "EMPTY"
-    // "LOW" can be added later without changing the database
+    const val IN_USE = "IN_USE"
+    const val LAUNDRY = "LAUNDRY"
 }
 
-// Only the changing part is stored. What the items are lives in InventoryCatalog.
+// Only the changing part is stored. What the items are lives in the catalog files.
 // An item with no row here counts as Available.
 @Entity(tableName = "item_states")
 data class ItemState(
@@ -25,7 +34,9 @@ data class ItemState(
     val status: String = ItemStatus.AVAILABLE,
     val updatedAt: Long = System.currentTimeMillis(),
     val lastEmptiedAt: Long? = null,
-    val lastRestockedAt: Long? = null
+    val lastRestockedAt: Long? = null,
+    @ColumnInfo(defaultValue = "0") val wearCount: Int = 0,
+    val lastWornAt: Long? = null
 )
 
 @Dao
