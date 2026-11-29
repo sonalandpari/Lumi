@@ -8,9 +8,14 @@ data class CatalogItem(
     val note: String = ""
 )
 
-data class CatalogSection(val name: String, val items: List<CatalogItem>)
+data class CatalogSection(
+    val name: String,
+    val items: List<CatalogItem>,
+    val emoji: String = "📦"
+)
 
 // YOUR ITEM LIST: edit this file to add, move, rename or remove items, then press Run.
+// Every section(...) becomes a card on the Inventory home screen.
 //
 // Each item has a hidden id that links it to its Empty/Available status.
 // Normally the id is made from the name: "Face wash" becomes "face_wash".
@@ -23,9 +28,9 @@ private fun item(
     note: String = ""
 ) = CatalogItem(id = id, name = name, category = category, note = note)
 
-// A group heading with its items underneath
-private fun section(name: String, vararg items: CatalogItem) =
-    CatalogSection(name, items.map { it.copy(group = name) })
+// A card with its items inside. The emoji line is optional.
+private fun section(name: String, vararg items: CatalogItem, emoji: String = "📦") =
+    CatalogSection(name, items.map { it.copy(group = name) }, emoji)
 
 object InventoryCatalog {
     val sections: List<CatalogSection> = listOf(
@@ -36,7 +41,6 @@ object InventoryCatalog {
             item("Soap"),
             item("Shampoo"),
             item("Body Scrubber"),
-            item("")
         ),
         section(
             "Skin Care",
@@ -59,5 +63,7 @@ object InventoryCatalog {
     init {
         val duplicates = items.groupBy { it.id }.filter { it.value.size > 1 }.keys
         check(duplicates.isEmpty()) { "InventoryCatalog has duplicate items: $duplicates" }
+        val sameNames = sections.groupBy { it.name }.filter { it.value.size > 1 }.keys
+        check(sameNames.isEmpty()) { "InventoryCatalog has duplicate section names: $sameNames" }
     }
 }
