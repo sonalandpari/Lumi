@@ -8,7 +8,7 @@ import androidx.room.RoomDatabase
 @Database(
     entities = [RoutineSession::class, ProgressRecord::class, TrackedEntry::class],
     version = 2,
-    exportSchema = false
+    exportSchema = true
 )
 abstract class RoutinesDatabase : RoomDatabase() {
     abstract fun routineDao(): RoutineDao
@@ -24,7 +24,6 @@ abstract class RoutinesDatabase : RoomDatabase() {
                     RoutinesDatabase::class.java,
                     "routines.db"
                 )
-                    .fallbackToDestructiveMigration(true)
                     .build().also { instance = it }
             }
     }

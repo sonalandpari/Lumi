@@ -35,12 +35,15 @@ object InventoryCatalog {
             item("Tooth Brush"),
             item("Soap"),
             item("Shampoo"),
+            item("Body Scrubber"),
+            item("")
         ),
         section(
-            "Personal care",
+            "Skin Care",
             item("Face wash"),
             item("Moisturiser"),
             item("Multani Mitti"),
+            item ("Sunscreen")
         ),
         section(
             "Household",
