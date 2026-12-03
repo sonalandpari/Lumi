@@ -5,7 +5,10 @@ data class CatalogItem(
     val name: String,
     val category: String = InventoryCategory.ESSENTIALS,
     val group: String = "",
-    val note: String = ""
+    val note: String = "",
+    val kind: String = ItemKind.CONSUMABLE,
+    val wearLimit: Int? = null,
+    val place: String = ""
 )
 
 data class CatalogSection(
