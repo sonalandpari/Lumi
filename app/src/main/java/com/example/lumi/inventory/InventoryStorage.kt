@@ -50,4 +50,12 @@ interface InventoryDao {
 
     @Upsert
     suspend fun upsert(state: ItemState)
+
+    @Query("SELECT * FROM item_states WHERE itemId = :itemId")
+    suspend fun get(itemId: String): ItemState?
+
+    // In-use pieces last changed before today go back to Available
+    @Query("UPDATE item_states SET status = 'AVAILABLE', updatedAt = :now WHERE status = 'IN_USE' AND updatedAt < :startOfToday")
+    suspend fun releaseInUseBefore(now: Long, startOfToday: Long): Int
 }
+
