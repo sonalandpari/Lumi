@@ -42,6 +42,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.core.content.ContextCompat
 import com.example.lumi.alarms.rearmAll
 import com.example.lumi.inventory.InventoryScreen
+import com.example.lumi.inventory.releaseStaleInUse
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -59,7 +60,10 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         createChannel(this)
-        CoroutineScope(Dispatchers.IO).launch { rearmAll(applicationContext) }
+        CoroutineScope(Dispatchers.IO).launch {
+            rearmAll(applicationContext)
+            releaseStaleInUse(applicationContext)
+        }
         setContent {
             LumiTheme {
                 Surface(

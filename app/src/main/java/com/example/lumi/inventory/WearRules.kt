@@ -60,3 +60,21 @@ suspend fun releaseStaleInUse(context: Context, now: Long = System.currentTimeMi
     InventoryDatabase.get(context).inventoryDao()
         .releaseInUseBefore(now, startOfDayMillis(now))
 }
+
+
+// What WOULD happen if this outfit were worn now. Changes nothing.
+suspend fun previewOutfitWorn(
+    context: Context,
+    outfit: Outfit,
+    now: Long = System.currentTimeMillis()
+): WearResult {
+    val dao = InventoryDatabase.get(context).inventoryDao()
+    val toLaundry = mutableListOf<String>()
+    val inUse = mutableListOf<String>()
+    for (piece in outfit.pieces) {
+        if (piece.kind != ItemKind.WEARABLE) continue
+        val next = nextStateAfterWearing(dao.get(piece.id), piece, now)
+        if (next.status == ItemStatus.LAUNDRY) toLaundry.add(piece.name) else inUse.add(piece.name)
+    }
+    return WearResult(toLaundry, inUse)
+}

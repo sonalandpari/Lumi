@@ -16,10 +16,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.lumi.Aubergine
-import com.example.lumi.inventory.OutfitCarouselScreen
 import com.example.lumi.Oyster
 import com.example.lumi.SoftCard
+import com.example.lumi.inventory.OutfitCarouselScreen
+import com.example.lumi.inventory.WearResult
+import com.example.lumi.inventory.markOutfitWorn
 import com.example.lumi.inventory.outfitProvider
+import com.example.lumi.inventory.previewOutfitWorn
+import com.example.lumi.inventory.releaseStaleInUse
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Locale
@@ -31,6 +35,18 @@ private fun kindLabel(kind: ActivityKind): String = when (kind) {
     is ActivityKind.GuidedTimed -> "Guided timer"
     is ActivityKind.Checklist -> "Checklist"
     is ActivityKind.InventorySelection -> "Pick from inventory"
+}
+
+private fun describe(result: WearResult): String {
+    val lines = mutableListOf<String>()
+    if (result.toLaundry.isNotEmpty()) {
+        lines.add("Going to the laundry: ${result.toLaundry.joinToString()}.")
+    }
+    if (result.inUse.isNotEmpty()) {
+        lines.add("In use today: ${result.inUse.joinToString()}.")
+    }
+    if (lines.isEmpty()) lines.add("No clothes will change.")
+    return lines.joinToString("\n")
 }
 
 @Composable
@@ -48,6 +64,12 @@ fun RoutineSessionScreen(
     var timedId by remember { mutableStateOf<String?>(null) }
     var checklistId by remember { mutableStateOf<String?>(null) }
     var carouselId by remember { mutableStateOf<String?>(null) }
+    var confirm by remember { mutableStateOf<WearResult?>(null) }
+    var summary by remember { mutableStateOf<WearResult?>(null) }
+    var finishing by remember { mutableStateOf(false) }
+
+    // Pieces still "In use" from an earlier day become Available again
+    LaunchedEffect(Unit) { releaseStaleInUse(context) }
 
     BackHandler(enabled = timedId == null && checklistId == null && carouselId == null) {
         onBack()
@@ -90,12 +112,73 @@ fun RoutineSessionScreen(
         (recordFor(it.id)?.status ?: ProgressStatus.PENDING) == ProgressStatus.PENDING
     }?.id
     val doneCount = records.count { it.stepId == null && it.status == ProgressStatus.DONE }
+    val requiredDone = routine.activities
+        .filter { it.required }
+        .all { recordFor(it.id)?.status == ProgressStatus.DONE }
+
+    // The outfit chosen in the Dressing step, if any
+    val dressing = routine.activities.firstOrNull { it.kind is ActivityKind.InventorySelection }
+    val chosenOutfit = dressing?.let { d ->
+        outfitProvider.outfits().firstOrNull { it.id == recordFor(d.id)?.choice }
+    }
 
     val timedActivity = routine.activities.firstOrNull { it.id == timedId }
     val timedKind = timedActivity?.kind as? ActivityKind.GuidedTimed
     val checklistActivity = routine.activities.firstOrNull { it.id == checklistId }
     val checklistKind = checklistActivity?.kind as? ActivityKind.Checklist
     val carouselActivity = routine.activities.firstOrNull { it.id == carouselId }
+
+    confirm?.let { preview ->
+        AlertDialog(
+            onDismissRequest = { confirm = null },
+            title = { Text("Finish your ${routine.name.lowercase()}?") },
+            text = { Text(describe(preview)) },
+            confirmButton = {
+                TextButton(
+                    enabled = !finishing,
+                    onClick = {
+                        scope.launch {
+                            finishing = true
+                            val result = if (chosenOutfit != null) {
+                                markOutfitWorn(context, chosenOutfit)
+                            } else {
+                                WearResult(emptyList(), emptyList())
+                            }
+                            val session = dao.getSession(sessionId)
+                            if (session != null) {
+                                dao.updateSession(
+                                    session.copy(
+                                        status = SessionStatus.COMPLETED,
+                                        completedAt = System.currentTimeMillis()
+                                    )
+                                )
+                            }
+                            confirm = null
+                            summary = result
+                            finishing = false
+                        }
+                    }
+                ) { Text("Leave 🎒") }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirm = null }) { Text("Not yet") }
+            }
+        )
+    }
+
+    summary?.let { result ->
+        AlertDialog(
+            onDismissRequest = { },
+            title = { Text("Have a great day! 🎒") },
+            text = { Text(describe(result)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    summary = null
+                    onBack()
+                }) { Text("OK") }
+            }
+        )
+    }
 
     if (timedActivity != null && timedKind != null) {
         GuidedTimedScreen(
@@ -206,60 +289,56 @@ fun RoutineSessionScreen(
                         when (activity.kind) {
                             is ActivityKind.InventorySelection ->
                                 if (status == ProgressStatus.DONE) {
-                                    TextButton(onClick = {
-                                        carouselId = activity.id
-                                    }) { Text("Change") }
+                                    TextButton(onClick = { carouselId = activity.id }) { Text("Change") }
                                 } else {
-                                    Button(onClick = {
-                                        carouselId = activity.id
-                                    }) { Text("Choose") }
+                                    Button(onClick = { carouselId = activity.id }) { Text("Choose") }
                                 }
-
                             is ActivityKind.GuidedTimed ->
                                 if (status == ProgressStatus.DONE) {
-                                    TextButton(onClick = {
-                                        setDone(
-                                            activity.id,
-                                            false
-                                        )
-                                    }) { Text("Undo") }
+                                    TextButton(onClick = { setDone(activity.id, false) }) { Text("Undo") }
                                 } else {
                                     Button(onClick = { timedId = activity.id }) { Text("Start") }
                                 }
-
                             is ActivityKind.Checklist ->
                                 if (status == ProgressStatus.DONE) {
-                                    TextButton(onClick = {
-                                        setDone(
-                                            activity.id,
-                                            false
-                                        )
-                                    }) { Text("Undo") }
+                                    TextButton(onClick = { setDone(activity.id, false) }) { Text("Undo") }
                                 } else {
                                     Button(onClick = { checklistId = activity.id }) { Text("Open") }
                                 }
-
                             ActivityKind.SimpleAction ->
                                 if (status == ProgressStatus.DONE) {
-                                    TextButton(onClick = {
-                                        setDone(
-                                            activity.id,
-                                            false
-                                        )
-                                    }) { Text("Undo") }
+                                    TextButton(onClick = { setDone(activity.id, false) }) { Text("Undo") }
                                 } else {
-                                    Button(onClick = {
-                                        setDone(
-                                            activity.id,
-                                            true
-                                        )
-                                    }) { Text("Done") }
+                                    Button(onClick = { setDone(activity.id, true) }) { Text("Done") }
                                 }
                         }
                     }
                     Spacer(Modifier.height(4.dp))
                 }
             }
+
+            Spacer(Modifier.height(16.dp))
+            Button(
+                onClick = {
+                    scope.launch {
+                        confirm = if (chosenOutfit != null) {
+                            previewOutfitWorn(context, chosenOutfit)
+                        } else {
+                            WearResult(emptyList(), emptyList())
+                        }
+                    }
+                },
+                enabled = requiredDone && !finishing,
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("Leave for college 🎒") }
+            if (!requiredDone) {
+                Text(
+                    "Finish the required steps first",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Spacer(Modifier.height(16.dp))
         }
     }
 }
