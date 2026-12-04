@@ -24,6 +24,7 @@ import com.example.lumi.inventory.markOutfitWorn
 import com.example.lumi.inventory.outfitProvider
 import com.example.lumi.inventory.previewOutfitWorn
 import com.example.lumi.inventory.releaseStaleInUse
+import com.example.lumi.todo.Task
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Locale
@@ -35,18 +36,6 @@ private fun kindLabel(kind: ActivityKind): String = when (kind) {
     is ActivityKind.GuidedTimed -> "Guided timer"
     is ActivityKind.Checklist -> "Checklist"
     is ActivityKind.InventorySelection -> "Pick from inventory"
-}
-
-private fun describe(result: WearResult): String {
-    val lines = mutableListOf<String>()
-    if (result.toLaundry.isNotEmpty()) {
-        lines.add("Going to the laundry: ${result.toLaundry.joinToString()}.")
-    }
-    if (result.inUse.isNotEmpty()) {
-        lines.add("In use today: ${result.inUse.joinToString()}.")
-    }
-    if (lines.isEmpty()) lines.add("No clothes will change.")
-    return lines.joinToString("\n")
 }
 
 @Composable
@@ -65,6 +54,7 @@ fun RoutineSessionScreen(
     var checklistId by remember { mutableStateOf<String?>(null) }
     var carouselId by remember { mutableStateOf<String?>(null) }
     var confirm by remember { mutableStateOf<WearResult?>(null) }
+    var departureTasks by remember { mutableStateOf<List<Task>>(emptyList()) }
     var summary by remember { mutableStateOf<WearResult?>(null) }
     var finishing by remember { mutableStateOf(false) }
 
@@ -129,40 +119,35 @@ fun RoutineSessionScreen(
     val carouselActivity = routine.activities.firstOrNull { it.id == carouselId }
 
     confirm?.let { preview ->
-        AlertDialog(
-            onDismissRequest = { confirm = null },
-            title = { Text("Finish your ${routine.name.lowercase()}?") },
-            text = { Text(describe(preview)) },
-            confirmButton = {
-                TextButton(
-                    enabled = !finishing,
-                    onClick = {
-                        scope.launch {
-                            finishing = true
-                            val result = if (chosenOutfit != null) {
-                                markOutfitWorn(context, chosenOutfit)
-                            } else {
-                                WearResult(emptyList(), emptyList())
-                            }
-                            val session = dao.getSession(sessionId)
-                            if (session != null) {
-                                dao.updateSession(
-                                    session.copy(
-                                        status = SessionStatus.COMPLETED,
-                                        completedAt = System.currentTimeMillis()
-                                    )
-                                )
-                            }
-                            confirm = null
-                            summary = result
-                            finishing = false
-                        }
+        DepartureDialog(
+            checkpoint = routine.departureCheckpoint,
+            tasks = departureTasks,
+            preview = preview,
+            hasOutfit = chosenOutfit != null,
+            busy = finishing,
+            onLeave = {
+                scope.launch {
+                    finishing = true
+                    val result = if (chosenOutfit != null) {
+                        markOutfitWorn(context, chosenOutfit)
+                    } else {
+                        WearResult(emptyList(), emptyList())
                     }
-                ) { Text("Leave 🎒") }
+                    val session = dao.getSession(sessionId)
+                    if (session != null) {
+                        dao.updateSession(
+                            session.copy(
+                                status = SessionStatus.COMPLETED,
+                                completedAt = System.currentTimeMillis()
+                            )
+                        )
+                    }
+                    confirm = null
+                    summary = result
+                    finishing = false
+                }
             },
-            dismissButton = {
-                TextButton(onClick = { confirm = null }) { Text("Not yet") }
-            }
+            onNotYet = { confirm = null }
         )
     }
 
@@ -170,7 +155,7 @@ fun RoutineSessionScreen(
         AlertDialog(
             onDismissRequest = { },
             title = { Text("Have a great day! 🎒") },
-            text = { Text(describe(result)) },
+            text = { Text(describeWear(result, chosenOutfit != null)) },
             confirmButton = {
                 TextButton(onClick = {
                     summary = null
@@ -321,6 +306,7 @@ fun RoutineSessionScreen(
             Button(
                 onClick = {
                     scope.launch {
+                        departureTasks = morningTasks(context)
                         confirm = if (chosenOutfit != null) {
                             previewOutfitWorn(context, chosenOutfit)
                         } else {
