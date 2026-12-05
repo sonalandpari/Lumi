@@ -187,6 +187,10 @@ fun RoutineSessionScreen(
                 checklistId = null
             },
             onBack = { checklistId = null },
+            onChooseOutfit = {
+                checklistId = null
+                carouselId = dressing?.id
+            },
             modifier = modifier
         )
     } else if (carouselActivity != null) {

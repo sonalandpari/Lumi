@@ -56,15 +56,8 @@ object RoutineCatalog {
                             required = false, trackedKey = "hair_wash"
                         ),
                         ChecklistStep("dry_up", "Dry Up"),
-                        ChecklistStep(
-                            "dress_up", "Dress Up",
-                            // Placeholder children until Inventory exists
-                            children = listOf(
-                                ChecklistStep("dress_top", "Top"),
-                                ChecklistStep("dress_bottom", "Bottom"),
-                                ChecklistStep("dress_accessories", "Accessories", required = false)
-                            )
-                        )
+                        // Its sub-steps come from the outfit chosen in Dressing
+                        ChecklistStep("dress_up", "Dress Up")
                     )
                 )
             ),

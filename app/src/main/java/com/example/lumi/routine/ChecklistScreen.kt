@@ -14,9 +14,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.lumi.Aubergine
 import com.example.lumi.SoftCard
+import com.example.lumi.inventory.outfitProvider
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Locale
+
+// The Shower's "Dress Up" step takes its sub-steps from the outfit chosen in Dressing
+private const val OUTFIT_STEP_ID = "dress_up"
 
 private data class FlatStep(val step: ChecklistStep, val depth: Int, val required: Boolean)
 
@@ -40,6 +44,7 @@ fun ChecklistScreen(
     steps: List<ChecklistStep>,
     onDone: () -> Unit,
     onBack: () -> Unit,
+    onChooseOutfit: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -47,15 +52,40 @@ fun ChecklistScreen(
     val scope = rememberCoroutineScope()
     val records by remember(sessionId) { dao.observeProgress(sessionId) }
         .collectAsState(initial = emptyList())
-    val flat = remember(steps) { flatten(steps) }
+
+    // The outfit chosen in this session (only the Dressing activity stores a choice)
+    val chosenId = records.firstOrNull { it.stepId == null && it.choice != null }?.choice
+    val outfit = chosenId?.let { id -> outfitProvider.outfits().firstOrNull { it.id == id } }
+
+    // "Dress Up" gets one sub-step per piece of the chosen outfit.
+    // Pieces with no wear limit (jewellery, belts) are optional.
+    val effectiveSteps = remember(steps, outfit) {
+        steps.map { step ->
+            if (step.id == OUTFIT_STEP_ID && outfit != null) {
+                step.copy(
+                    children = outfit.pieces.map { piece ->
+                        ChecklistStep(
+                            id = "dress_${piece.id}",
+                            label = piece.name,
+                            required = piece.wearLimit != null
+                        )
+                    }
+                )
+            } else {
+                step
+            }
+        }
+    }
+    val flat = remember(effectiveSteps) { flatten(effectiveSteps) }
     val leaves = flat.filter { it.step.children.isEmpty() }
+    val leafIds = leaves.map { it.step.id }
     val trackedKeys = remember(flat) { flat.mapNotNull { it.step.trackedKey }.distinct() }
     var lastTracked by remember { mutableStateOf<Map<String, Long?>>(emptyMap()) }
 
     BackHandler { onBack() }
 
-    // Every step gets a row to update. Created once, the first time this checklist opens.
-    LaunchedEffect(sessionId, activityId) {
+    // Every step gets a row to update. New rows are added whenever the list of steps changes.
+    LaunchedEffect(sessionId, activityId, leafIds) {
         val existing = dao.getProgress(sessionId)
             .filter { it.activityId == activityId && it.stepId != null }
             .map { it.stepId }
@@ -113,22 +143,53 @@ fun ChecklistScreen(
         SoftCard {
             flat.forEach { f ->
                 val isParent = f.step.children.isNotEmpty()
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = (f.depth * 24).dp)
-                        .then(
-                            if (!isParent) Modifier.clickable { toggle(f.step) } else Modifier
-                        )
-                ) {
-                    if (isParent) {
+                val isOutfitStep = f.step.id == OUTFIT_STEP_ID
+                val needsOutfit = isOutfitStep && !isParent
+
+                if (needsOutfit) {
+                    // Showered first: no outfit chosen yet
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = (f.depth * 24).dp, top = 8.dp, bottom = 8.dp)
+                    ) {
+                        Text(f.step.label, fontWeight = FontWeight.Bold)
                         Text(
-                            f.step.label,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(vertical = 12.dp)
+                            "Choose an outfit to see what to wear",
+                            style = MaterialTheme.typography.bodySmall
                         )
-                    } else {
+                        Button(onClick = onChooseOutfit) { Text("Choose outfit") }
+                    }
+                } else if (isParent) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = (f.depth * 24).dp)
+                    ) {
+                        Text(
+                            if (isOutfitStep && outfit != null) {
+                                "${f.step.label} · ${outfit.name}"
+                            } else {
+                                f.step.label
+                            },
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(vertical = 12.dp)
+                        )
+                        if (isOutfitStep) {
+                            TextButton(onClick = onChooseOutfit) { Text("Change outfit") }
+                        }
+                    }
+                } else {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = (f.depth * 24).dp)
+                            .clickable { toggle(f.step) }
+                    ) {
                         Checkbox(
                             checked = isDone(f.step.id),
                             onCheckedChange = { toggle(f.step) }
