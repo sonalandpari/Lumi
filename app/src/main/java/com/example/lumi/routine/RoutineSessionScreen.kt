@@ -31,6 +31,15 @@ import java.util.Locale
 
 private val doneFormat = SimpleDateFormat("h:mm a", Locale.getDefault())
 
+// The reasons Lumi offers when you skip an activity
+private val SKIP_REASONS = listOf(
+    "No time",
+    "Not feeling well",
+    "Not in the mood",
+    "Not necessary today",
+    "Other"
+)
+
 private fun kindLabel(kind: ActivityKind): String = when (kind) {
     ActivityKind.SimpleAction -> "Quick action"
     is ActivityKind.GuidedTimed -> "Guided timer"
@@ -53,6 +62,7 @@ fun RoutineSessionScreen(
     var timedId by remember { mutableStateOf<String?>(null) }
     var checklistId by remember { mutableStateOf<String?>(null) }
     var carouselId by remember { mutableStateOf<String?>(null) }
+    var skipping by remember { mutableStateOf<ActivityDefinition?>(null) }
     var confirm by remember { mutableStateOf<WearResult?>(null) }
     var departureTasks by remember { mutableStateOf<List<Task>>(emptyList()) }
     var summary by remember { mutableStateOf<WearResult?>(null) }
@@ -75,8 +85,24 @@ fun RoutineSessionScreen(
             dao.updateProgress(
                 record.copy(
                     status = if (done) ProgressStatus.DONE else ProgressStatus.PENDING,
+                    skipReason = null,
                     updatedAt = now,
                     completedAt = if (done) now else null
+                )
+            )
+        }
+    }
+
+    // Skipping: not done, but the reason is kept in the session history
+    fun setSkipped(activityId: String, reason: String) {
+        val record = recordFor(activityId) ?: return
+        scope.launch {
+            dao.updateProgress(
+                record.copy(
+                    status = ProgressStatus.SKIPPED,
+                    skipReason = reason,
+                    updatedAt = System.currentTimeMillis(),
+                    completedAt = null
                 )
             )
         }
@@ -91,6 +117,7 @@ fun RoutineSessionScreen(
                 record.copy(
                     status = ProgressStatus.DONE,
                     choice = outfitId,
+                    skipReason = null,
                     updatedAt = now,
                     completedAt = now
                 )
@@ -102,9 +129,21 @@ fun RoutineSessionScreen(
         (recordFor(it.id)?.status ?: ProgressStatus.PENDING) == ProgressStatus.PENDING
     }?.id
     val doneCount = records.count { it.stepId == null && it.status == ProgressStatus.DONE }
+    val skippedCount = records.count { it.stepId == null && it.status == ProgressStatus.SKIPPED }
+
+    // Leave is enabled when every required activity is done or deliberately skipped.
+    // To make a skipped required activity still block Leave, change the check to:
+    //     recordFor(it.id)?.status == ProgressStatus.DONE
     val requiredDone = routine.activities
         .filter { it.required }
-        .all { recordFor(it.id)?.status == ProgressStatus.DONE }
+        .all {
+            val status = recordFor(it.id)?.status
+            status == ProgressStatus.DONE || status == ProgressStatus.SKIPPED
+        }
+
+    val skippedNote = routine.activities
+        .filter { recordFor(it.id)?.status == ProgressStatus.SKIPPED }
+        .joinToString { "${it.title} (${recordFor(it.id)?.skipReason ?: "skipped"})" }
 
     // The outfit chosen in the Dressing step, if any
     val dressing = routine.activities.firstOrNull { it.kind is ActivityKind.InventorySelection }
@@ -117,6 +156,32 @@ fun RoutineSessionScreen(
     val checklistActivity = routine.activities.firstOrNull { it.id == checklistId }
     val checklistKind = checklistActivity?.kind as? ActivityKind.Checklist
     val carouselActivity = routine.activities.firstOrNull { it.id == carouselId }
+
+    skipping?.let { activity ->
+        AlertDialog(
+            onDismissRequest = { skipping = null },
+            title = { Text("Skip ${activity.title}?") },
+            text = {
+                Column {
+                    Text("What's the reason? You can come back to it any time.")
+                    Spacer(Modifier.height(8.dp))
+                    SKIP_REASONS.forEach { reason ->
+                        TextButton(
+                            onClick = {
+                                setSkipped(activity.id, reason)
+                                skipping = null
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text(reason) }
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = {
+                TextButton(onClick = { skipping = null }) { Text("Cancel") }
+            }
+        )
+    }
 
     confirm?.let { preview ->
         DepartureDialog(
@@ -155,7 +220,12 @@ fun RoutineSessionScreen(
         AlertDialog(
             onDismissRequest = { },
             title = { Text("Have a great day! 🎒") },
-            text = { Text(describeWear(result, chosenOutfit != null)) },
+            text = {
+                Text(
+                    describeWear(result, chosenOutfit != null) +
+                            if (skippedNote.isNotEmpty()) "\nSkipped today: $skippedNote." else ""
+                )
+            },
             confirmButton = {
                 TextButton(onClick = {
                     summary = null
@@ -216,7 +286,8 @@ fun RoutineSessionScreen(
             TextButton(onClick = onBack) { Text("← Routines") }
             Text(routine.name, style = MaterialTheme.typography.headlineMedium, color = Aubergine)
             Text(
-                "$doneCount of ${routine.activities.size} done",
+                "$doneCount of ${routine.activities.size} done" +
+                        if (skippedCount > 0) " · $skippedCount skipped" else "",
                 style = MaterialTheme.typography.bodyMedium
             )
             Spacer(Modifier.height(16.dp))
@@ -235,15 +306,17 @@ fun RoutineSessionScreen(
                         outfitProvider.outfits().firstOrNull { it.id == record?.choice }
                             ?.let { "${it.emoji} ${it.name}" }
                     } else null
-                    val subtitle =
-                        if (status == ProgressStatus.DONE && doneAt != null) {
+                    val subtitle = when {
+                        status == ProgressStatus.DONE && doneAt != null ->
                             "${outfitName ?: "Done"} · ${doneFormat.format(doneAt)}"
-                        } else {
+                        status == ProgressStatus.SKIPPED ->
+                            "Skipped · ${record?.skipReason ?: "no reason"}"
+                        else ->
                             "${kindLabel(activity.kind)} · " +
                                     (if (activity.required) "Required" else "Optional") +
                                     (if (activity.kind is ActivityKind.Checklist && stepsTicked > 0)
                                         " · $stepsTicked steps ticked" else "")
-                        }
+                    }
 
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -274,6 +347,9 @@ fun RoutineSessionScreen(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
+                        }
+                        if (status == ProgressStatus.PENDING) {
+                            TextButton(onClick = { skipping = activity }) { Text("Skip") }
                         }
                         when (activity.kind) {
                             is ActivityKind.InventorySelection ->
@@ -323,7 +399,7 @@ fun RoutineSessionScreen(
             ) { Text("Leave for college 🎒") }
             if (!requiredDone) {
                 Text(
-                    "Finish the required steps first",
+                    "Finish or skip the required steps first",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
