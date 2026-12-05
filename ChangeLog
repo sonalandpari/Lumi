@@ -1,0 +1,154 @@
+# Lumi: everything built so far
+
+*Status as of 5 December 2026. Release tag: **v1.0** (30 November). `main` holds v1.0 plus the clothes feature; newer work lives on feature branches.*
+
+**Legend:** ✅ working and confirmed on your phone · 🛠️ built, waiting for your confirmation
+
+---
+
+## 1. Setup and tooling
+- ✅ Android Studio installed on CachyOS (from the AUR), SDK downloaded through the setup wizard
+- ✅ Galaxy A36 prepared: Developer options, USB debugging on, Auto Blocker off
+- ✅ `adb` connection verified; used for read-only checks (`dumpsys alarm`, `logcat`)
+- ✅ USB tethering used to get past failed downloads
+- ✅ Project created: Kotlin, Jetpack Compose, Material 3; package `com.example.lumi`; minimum Android 7.0 (API 24)
+- ✅ Room database library and KSP added to Gradle (Room 2.8.5, KSP 2.3.10)
+- ✅ Room schema export on (`app/schemas/`), so database upgrades can keep your data
+- ✅ Git: build cache (`.gradle`, `.idea`, `local.properties`) removed from tracking, a commit at every milestone, pushed to GitHub, feature-branch workflow, **v1.0 tag**
+- ✅ Files grouped into feature folders: `alarms`, `assistant`, `dashboard`, `dev`, `inventory`, `routine`, `todo`, `ui/theme`
+- ✅ Unit tests that run without the phone: command parser (12), outfit catalog guard (1), wear rules (5)
+- ✅ Your fox artwork set as the app icon
+
+## 2. App frame and look
+- ✅ Dashboard as the home screen, with a **Detailed View** button
+- ✅ Detailed View with a bottom bar: To-Do, Inventory, Routines, Dev (emoji icons)
+- ✅ Phone back gesture returns from Detailed View to the Dashboard
+- ✅ Lumi colour palette (Oyster, Rose, Aubergine, Slate, Midnight, plus Blush and Mist backgrounds), light theme
+- ✅ Soft raised cards (`SoftCard`) used across screens
+- ✅ Dev tab holds test tools: test notification, alarm in 1 minute, schedule weekly reminders, test alarm at 12:00, check routine catalog, test routines storage, test outfit carousel
+- ✅ Notification channel "Chore reminders"
+- ✅ Notification permission requested when the app opens
+- ✅ Every alarm is re-armed each time the app opens, after a reboot, and after a reinstall
+
+## 3. Towel reminders (the first feature)
+- ✅ Wednesday 9:00 PM "Change your towel" and Saturday 9:00 PM "Wash your towel"
+- ✅ Exact alarms that schedule the following week once they fire
+- ✅ Arrive on time with sound; survive reinstalls and reboots
+- ✅ Tapping the notification opens the app
+- ✅ Permissions: notifications, exact alarms, boot completed
+- ✅ A popup after scheduling shows only the nearest reminder
+
+## 4. To-Do
+- ✅ Tasks saved on the phone (Room database), so they survive closing the app
+- ✅ Add, tick (crossed out in place), untick, edit (title, description, reminder), delete with confirmation
+- ✅ Expand arrow on each task: created, last changed, completed times
+- ✅ Reminders with date and time pickers; past times refused
+- ✅ One exact alarm per task; ticking, deleting or editing cancels or replaces it
+- ✅ Notification "Hey! Don't forget: …" with **Already Done!** and **Later** (+30 minutes) buttons
+- ✅ One follow-up 15 minutes later ("Still waiting: …") if you ignore the reminder; none if you answered
+- ✅ Old alarms can't affect a newer version of a task
+- ✅ Duplicate names blocked among open tasks (ignores capitals and extra spaces), also on rename and from the chat
+- ✅ Sections by day: Overdue, Today, Upcoming, No reminder (static labels, no collapsing)
+- ✅ Ticked tasks stay where they are for the rest of the day, then drop off the list (still stored)
+- ✅ Overdue badge, friendly times ("Today · 7:30 PM")
+- ✅ Task reminders restored after reboot and reinstall
+- ✅ Tapping a task notification opens the To-Do tab
+- ✅ `openTasksDueBetween`: lets other features read your open tasks
+
+## 5. Dashboard chat ("Hey Lumi!")
+- ✅ Chat box with message bubbles on the Dashboard
+- ✅ Understands: "Remind me to … today / tomorrow / at 6pm / at 18:30 / in 90 minutes / in 2 hours", with or without "Hey Lumi!"
+- ✅ No time given means 7:30 PM that day; if 7:30 PM has passed, 30 minutes from now (and Lumi says so)
+- ✅ Explicit time already passed: Lumi asks you to say "tomorrow at …"
+- ✅ "At 6" without am/pm: Lumi asks which
+- ✅ Adds the task with its reminder; refuses duplicates; warns if notifications are off
+- ✅ Unknown requests get a friendly "I can't do that yet" with examples
+
+## 6. Routines (Morning Routine)
+- ✅ Routine definitions are fixed in code (`RoutineCatalog.kt`): 5 activities plus a departure checkpoint
+- ✅ Separate database `routines.db`: sessions, progress records, tracked history (Hair Wash)
+- ✅ Routines tab: card with schedule and status, **Start**, **Continue**, **Reset (testing)**
+- ✅ Session screen: whole routine visible, current step highlighted, progress counter, Undo
+- ✅ **Get Out of Bed**: simple Done
+- ✅ **Brush Teeth** timer: 5-second countdown, eight 15-second sections, big countdown, progress bar, section list, screen stays on, **Done early**, "Stop brushing?" pauses the timer
+- ✅ **Checklists** (Shower, Skincare and Makeup): required and optional steps, nested steps, Done only when required steps are ticked, every tick saved
+- ✅ **Hair Wash** is optional and tracked: shows "Last done" and writes long-term history
+- ✅ **Dressing**: outfit carousel (swipe, scale and fade, dots), **Choose** and **Change**, choice saved with the session
+- ✅ Choosing an outfit flows straight into the Shower; Shower can also be done before choosing
+- ✅ Five real outfits (Outfit 1 to 5), made of real Inventory pieces
+- ✅ Carousel shows what each outfit is made of; unavailable pieces greyed out; **Choose** disabled with a note naming the piece
+- ✅ Typo guard: an outfit naming a piece that isn't in your Inventory stops the app with a clear message, and a unit test catches it too
+- ✅ **Leave for college 🎒** button, enabled when required steps are done
+- ✅ Laundry rules: each piece of the worn outfit gets +1 wear; at its limit it goes to Laundry, otherwise In use
+- ✅ Summary after leaving ("Going to the laundry: … In use today: …")
+- ✅ In-use pieces return to Available the next day (when you open Lumi or a routine)
+- 🛠️ Departure checkpoint dialog: Bag, ID, Handkerchief tick-list, this morning's To-Dos, laundry preview; stays open until you choose
+
+## 7. Inventory
+- ✅ Inventory home: one card per section, with counts ("4 items · 1 empty")
+- ✅ Tap a card to open its list, with filter chips and counts per status
+- ✅ Every `section(...)` in a catalog file becomes a card automatically; optional emoji per card
+- ✅ Item lists are hard-coded (view-only app): `InventoryCatalog.kt` (essentials) and `ClothesCatalog.kt` (clothes)
+- ✅ Hidden item ids, so renaming or moving an item keeps its status
+- ✅ Duplicate item or section names stop the app with a clear message
+- ✅ **Essentials**: Available / Empty (Toiletries, Skin Care, Household)
+- ✅ **Clothes** from your spreadsheet: 7 cards, 62 pieces: Everyday clothes (23), Room only (8), Socks (5), Accessories (5), Delicates and fancy wear (8), Warm clothes (3), Towels and bedding (10)
+- ✅ Clothes statuses: Available, In use, Laundry, chosen from a menu on each row
+- ✅ Each piece shows "Worn X of Y", its place (e.g. "Middle Wardrobe, last shelf") and notes
+- ✅ Wear limits by type in one place: tops/dresses 1, bottoms (you changed to 3), layers 5, socks 1, belts/jewellery/towels/bedding none
+- ✅ Washing a piece (Laundry back to Available) resets its wear count to 0
+- ✅ Black socks as two items (Black socks 1 and 2); Ice Blue Top left out (throw away); Pink oversized shirt noted "Can't find it"
+- ✅ `inventory.db` upgrades without losing data: version 1 to 2 (list moved into code), 2 to 3 (wear counts)
+
+## 8. Data safety
+- ✅ `inventory.db`, `routines.db` and tasks database never wipe themselves
+- ✅ Structure of each database is exported, so upgrades use migrations
+- ✅ Real data was never part of test data: sample outfits removed
+- ✅ Wear rules tested without touching real data before being connected
+
+## 9. Bugs found and fixed
+- ✅ Gradle downloads failing with "connection reset": USB tethering
+- ✅ Build cache committed to git: added to `.gitignore` and untracked
+- ✅ Missing icon library for the bottom bar: emoji icons instead
+- ✅ Build errors because database files hadn't been created yet: files added
+- ✅ Tasks vanishing when closing the app or switching tabs: saved in the database
+- ✅ Two-line popup cut off: shows only the nearest reminder
+- ✅ Tasks jumping between sections when ticked: sections depend on the day, not the clock
+- ✅ Cancelling the brushing timer lost the whole run: pause plus confirmation, and **Done early**
+- ✅ Task reminders silently dropped after the folder move: two names in `AndroidManifest.xml` were missing their folder
+- ✅ No notifications because the permission was off (the code hid the failure): asked at startup, warning in chat
+- ✅ Stray pasted fragment broke `MainActivity.kt`: replaced
+- ✅ Storage file overwritten with screen code (Room `MissingType` error): both files restored
+- ✅ Catalog file corrupted by partial edits (`Redeclaration`): clean replacement
+- ✅ `grep` failing in the fish shell: wildcards quoted
+- ✅ Missing imports after moving files into folders: added
+
+## 10. Design decisions
+- The mobile app is view-and-act, not an editor: item lists, routines and outfits are edited in code (a web app may manage them later)
+- Fixed definitions are separate from changing state (routine definitions versus sessions; catalog versus item status)
+- Stable text ids connect everything (items, outfits, images later)
+- Features talk through small functions (outfits, open tasks), not shared databases
+- One follow-up per unanswered reminder, not an endless loop
+- Default reminder time 7:30 PM
+- Outfit with an unavailable piece still shows, but cannot be chosen
+- Socks and accessories tracked like clothes; belts, jewellery, towels and bedding have no automatic wear rule
+- Test data kept out of v1
+
+## 11. Not built yet
+- Dress Up checklist built from the chosen outfit (next)
+- Universal search in Inventory (next)
+- Skip reasons for routine activities
+- Routine notifications with the 5-minute retry, and routine scheduling
+- Focus Mode (needs research into Android limits)
+- Shopping mode and "I'm out of shampoo" chat commands
+- Images for clothes and outfits
+- Laundry planner (machine timers, next load, hanging and taking in clothes)
+- Modes (College, Work, Room) and the evening routine
+- Recommendations (hair wash, towel and bedsheet changes)
+- Voice input
+- Web app to manage lists and definitions
+
+## 12. Please confirm
+- The To-Do header (fox, date) and the "Set reminder" row on quick add: are they in the app?
+- Tasks database schema export (`app/schemas/com.example.lumi.todo.AppDatabase`): is `1.json` there?
+- Departure checkpoint dialog: did it show the To-Dos and the tick-list?
