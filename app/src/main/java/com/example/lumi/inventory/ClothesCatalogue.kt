@@ -4,7 +4,7 @@ private fun slug(name: String) = name.lowercase().replace(Regex("[^a-z0-9]+"), "
 
 // WEAR LIMITS: how many wears before a piece goes to Laundry. Change any number below.
 private val TOP: Int? = 1      // tops, dresses, kurtis, fancy wear
-private val BOTTOM: Int? = 7   // pants, jeans, cargos, shorts
+private val BOTTOM: Int? = 3   // pants, cargos, shorts, jeans
 private val LAYER: Int? = 5    // cardigans, jackets, hoodies
 private val SOCKS: Int? = 1
 private val NONE: Int? = null  // no automatic rule (belts, jewellery, towels, bedding)

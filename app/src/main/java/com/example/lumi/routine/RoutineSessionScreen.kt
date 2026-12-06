@@ -24,29 +24,27 @@ import com.example.lumi.inventory.markOutfitWorn
 import com.example.lumi.inventory.outfitProvider
 import com.example.lumi.inventory.previewOutfitWorn
 import com.example.lumi.inventory.releaseStaleInUse
+import com.example.lumi.todo.Task
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Locale
 
 private val doneFormat = SimpleDateFormat("h:mm a", Locale.getDefault())
 
+// The reasons Lumi offers when you skip an activity
+private val SKIP_REASONS = listOf(
+    "No time",
+    "Not feeling well",
+    "Not in the mood",
+    "Not necessary today",
+    "Other"
+)
+
 private fun kindLabel(kind: ActivityKind): String = when (kind) {
     ActivityKind.SimpleAction -> "Quick action"
     is ActivityKind.GuidedTimed -> "Guided timer"
     is ActivityKind.Checklist -> "Checklist"
     is ActivityKind.InventorySelection -> "Pick from inventory"
-}
-
-private fun describe(result: WearResult): String {
-    val lines = mutableListOf<String>()
-    if (result.toLaundry.isNotEmpty()) {
-        lines.add("Going to the laundry: ${result.toLaundry.joinToString()}.")
-    }
-    if (result.inUse.isNotEmpty()) {
-        lines.add("In use today: ${result.inUse.joinToString()}.")
-    }
-    if (lines.isEmpty()) lines.add("No clothes will change.")
-    return lines.joinToString("\n")
 }
 
 @Composable
@@ -64,7 +62,9 @@ fun RoutineSessionScreen(
     var timedId by remember { mutableStateOf<String?>(null) }
     var checklistId by remember { mutableStateOf<String?>(null) }
     var carouselId by remember { mutableStateOf<String?>(null) }
+    var skipping by remember { mutableStateOf<ActivityDefinition?>(null) }
     var confirm by remember { mutableStateOf<WearResult?>(null) }
+    var departureTasks by remember { mutableStateOf<List<Task>>(emptyList()) }
     var summary by remember { mutableStateOf<WearResult?>(null) }
     var finishing by remember { mutableStateOf(false) }
 
@@ -85,8 +85,24 @@ fun RoutineSessionScreen(
             dao.updateProgress(
                 record.copy(
                     status = if (done) ProgressStatus.DONE else ProgressStatus.PENDING,
+                    skipReason = null,
                     updatedAt = now,
                     completedAt = if (done) now else null
+                )
+            )
+        }
+    }
+
+    // Skipping: not done, but the reason is kept in the session history
+    fun setSkipped(activityId: String, reason: String) {
+        val record = recordFor(activityId) ?: return
+        scope.launch {
+            dao.updateProgress(
+                record.copy(
+                    status = ProgressStatus.SKIPPED,
+                    skipReason = reason,
+                    updatedAt = System.currentTimeMillis(),
+                    completedAt = null
                 )
             )
         }
@@ -101,6 +117,7 @@ fun RoutineSessionScreen(
                 record.copy(
                     status = ProgressStatus.DONE,
                     choice = outfitId,
+                    skipReason = null,
                     updatedAt = now,
                     completedAt = now
                 )
@@ -112,9 +129,21 @@ fun RoutineSessionScreen(
         (recordFor(it.id)?.status ?: ProgressStatus.PENDING) == ProgressStatus.PENDING
     }?.id
     val doneCount = records.count { it.stepId == null && it.status == ProgressStatus.DONE }
+    val skippedCount = records.count { it.stepId == null && it.status == ProgressStatus.SKIPPED }
+
+    // Leave is enabled when every required activity is done or deliberately skipped.
+    // To make a skipped required activity still block Leave, change the check to:
+    //     recordFor(it.id)?.status == ProgressStatus.DONE
     val requiredDone = routine.activities
         .filter { it.required }
-        .all { recordFor(it.id)?.status == ProgressStatus.DONE }
+        .all {
+            val status = recordFor(it.id)?.status
+            status == ProgressStatus.DONE || status == ProgressStatus.SKIPPED
+        }
+
+    val skippedNote = routine.activities
+        .filter { recordFor(it.id)?.status == ProgressStatus.SKIPPED }
+        .joinToString { "${it.title} (${recordFor(it.id)?.skipReason ?: "skipped"})" }
 
     // The outfit chosen in the Dressing step, if any
     val dressing = routine.activities.firstOrNull { it.kind is ActivityKind.InventorySelection }
@@ -128,41 +157,62 @@ fun RoutineSessionScreen(
     val checklistKind = checklistActivity?.kind as? ActivityKind.Checklist
     val carouselActivity = routine.activities.firstOrNull { it.id == carouselId }
 
-    confirm?.let { preview ->
+    skipping?.let { activity ->
         AlertDialog(
-            onDismissRequest = { confirm = null },
-            title = { Text("Finish your ${routine.name.lowercase()}?") },
-            text = { Text(describe(preview)) },
-            confirmButton = {
-                TextButton(
-                    enabled = !finishing,
-                    onClick = {
-                        scope.launch {
-                            finishing = true
-                            val result = if (chosenOutfit != null) {
-                                markOutfitWorn(context, chosenOutfit)
-                            } else {
-                                WearResult(emptyList(), emptyList())
-                            }
-                            val session = dao.getSession(sessionId)
-                            if (session != null) {
-                                dao.updateSession(
-                                    session.copy(
-                                        status = SessionStatus.COMPLETED,
-                                        completedAt = System.currentTimeMillis()
-                                    )
-                                )
-                            }
-                            confirm = null
-                            summary = result
-                            finishing = false
-                        }
+            onDismissRequest = { skipping = null },
+            title = { Text("Skip ${activity.title}?") },
+            text = {
+                Column {
+                    Text("What's the reason? You can come back to it any time.")
+                    Spacer(Modifier.height(8.dp))
+                    SKIP_REASONS.forEach { reason ->
+                        TextButton(
+                            onClick = {
+                                setSkipped(activity.id, reason)
+                                skipping = null
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text(reason) }
                     }
-                ) { Text("Leave 🎒") }
+                }
             },
+            confirmButton = {},
             dismissButton = {
-                TextButton(onClick = { confirm = null }) { Text("Not yet") }
+                TextButton(onClick = { skipping = null }) { Text("Cancel") }
             }
+        )
+    }
+
+    confirm?.let { preview ->
+        DepartureDialog(
+            checkpoint = routine.departureCheckpoint,
+            tasks = departureTasks,
+            preview = preview,
+            hasOutfit = chosenOutfit != null,
+            busy = finishing,
+            onLeave = {
+                scope.launch {
+                    finishing = true
+                    val result = if (chosenOutfit != null) {
+                        markOutfitWorn(context, chosenOutfit)
+                    } else {
+                        WearResult(emptyList(), emptyList())
+                    }
+                    val session = dao.getSession(sessionId)
+                    if (session != null) {
+                        dao.updateSession(
+                            session.copy(
+                                status = SessionStatus.COMPLETED,
+                                completedAt = System.currentTimeMillis()
+                            )
+                        )
+                    }
+                    confirm = null
+                    summary = result
+                    finishing = false
+                }
+            },
+            onNotYet = { confirm = null }
         )
     }
 
@@ -170,7 +220,12 @@ fun RoutineSessionScreen(
         AlertDialog(
             onDismissRequest = { },
             title = { Text("Have a great day! 🎒") },
-            text = { Text(describe(result)) },
+            text = {
+                Text(
+                    describeWear(result, chosenOutfit != null) +
+                            if (skippedNote.isNotEmpty()) "\nSkipped today: $skippedNote." else ""
+                )
+            },
             confirmButton = {
                 TextButton(onClick = {
                     summary = null
@@ -202,6 +257,10 @@ fun RoutineSessionScreen(
                 checklistId = null
             },
             onBack = { checklistId = null },
+            onChooseOutfit = {
+                checklistId = null
+                carouselId = dressing?.id
+            },
             modifier = modifier
         )
     } else if (carouselActivity != null) {
@@ -227,7 +286,8 @@ fun RoutineSessionScreen(
             TextButton(onClick = onBack) { Text("← Routines") }
             Text(routine.name, style = MaterialTheme.typography.headlineMedium, color = Aubergine)
             Text(
-                "$doneCount of ${routine.activities.size} done",
+                "$doneCount of ${routine.activities.size} done" +
+                        if (skippedCount > 0) " · $skippedCount skipped" else "",
                 style = MaterialTheme.typography.bodyMedium
             )
             Spacer(Modifier.height(16.dp))
@@ -246,15 +306,17 @@ fun RoutineSessionScreen(
                         outfitProvider.outfits().firstOrNull { it.id == record?.choice }
                             ?.let { "${it.emoji} ${it.name}" }
                     } else null
-                    val subtitle =
-                        if (status == ProgressStatus.DONE && doneAt != null) {
+                    val subtitle = when {
+                        status == ProgressStatus.DONE && doneAt != null ->
                             "${outfitName ?: "Done"} · ${doneFormat.format(doneAt)}"
-                        } else {
+                        status == ProgressStatus.SKIPPED ->
+                            "Skipped · ${record?.skipReason ?: "no reason"}"
+                        else ->
                             "${kindLabel(activity.kind)} · " +
                                     (if (activity.required) "Required" else "Optional") +
                                     (if (activity.kind is ActivityKind.Checklist && stepsTicked > 0)
                                         " · $stepsTicked steps ticked" else "")
-                        }
+                    }
 
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -285,6 +347,9 @@ fun RoutineSessionScreen(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
+                        }
+                        if (status == ProgressStatus.PENDING) {
+                            TextButton(onClick = { skipping = activity }) { Text("Skip") }
                         }
                         when (activity.kind) {
                             is ActivityKind.InventorySelection ->
@@ -321,6 +386,7 @@ fun RoutineSessionScreen(
             Button(
                 onClick = {
                     scope.launch {
+                        departureTasks = morningTasks(context)
                         confirm = if (chosenOutfit != null) {
                             previewOutfitWorn(context, chosenOutfit)
                         } else {
@@ -333,7 +399,7 @@ fun RoutineSessionScreen(
             ) { Text("Leave for college 🎒") }
             if (!requiredDone) {
                 Text(
-                    "Finish the required steps first",
+                    "Finish or skip the required steps first",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
