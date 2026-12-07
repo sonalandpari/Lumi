@@ -80,4 +80,7 @@ object RoutineCatalog {
         ),
         departureCheckpoint = listOf("Bag", "ID", "Handkerchief")
     )
+    val all: List<RoutineDefinition> = listOf(
+        morning
+    )
 }

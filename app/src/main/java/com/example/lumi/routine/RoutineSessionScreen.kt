@@ -1,5 +1,6 @@
 package com.example.lumi.routine
 
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -67,9 +68,24 @@ fun RoutineSessionScreen(
     var departureTasks by remember { mutableStateOf<List<Task>>(emptyList()) }
     var summary by remember { mutableStateOf<WearResult?>(null) }
     var finishing by remember { mutableStateOf(false) }
+    var plainFinish by remember { mutableStateOf(false) }
+
+    // Only the morning routine has a departure checkpoint (and touches your clothes)
+    val hasCheckpoint = routine.departureCheckpoint.isNotEmpty()
 
     // Pieces still "In use" from an earlier day become Available again
     LaunchedEffect(Unit) { releaseStaleInUse(context) }
+
+    // A session started before an activity was added to the routine gets a row for it
+    LaunchedEffect(sessionId, routine.id) {
+        val existing = dao.getProgress(sessionId)
+            .filter { it.stepId == null }
+            .map { it.activityId }
+            .toSet()
+        routine.activities.filter { it.id !in existing }.forEach {
+            dao.insertProgress(ProgressRecord(sessionId = sessionId, activityId = it.id))
+        }
+    }
 
     BackHandler(enabled = timedId == null && checklistId == null && carouselId == null) {
         onBack()
@@ -131,8 +147,8 @@ fun RoutineSessionScreen(
     val doneCount = records.count { it.stepId == null && it.status == ProgressStatus.DONE }
     val skippedCount = records.count { it.stepId == null && it.status == ProgressStatus.SKIPPED }
 
-    // Leave is enabled when every required activity is done or deliberately skipped.
-    // To make a skipped required activity still block Leave, change the check to:
+    // Finishing is enabled when every required activity is done or deliberately skipped.
+    // To make a skipped required activity still block it, change the check to:
     //     recordFor(it.id)?.status == ProgressStatus.DONE
     val requiredDone = routine.activities
         .filter { it.required }
@@ -179,6 +195,41 @@ fun RoutineSessionScreen(
             confirmButton = {},
             dismissButton = {
                 TextButton(onClick = { skipping = null }) { Text("Cancel") }
+            }
+        )
+    }
+
+    // Finishing a routine that has no departure checkpoint
+    if (plainFinish) {
+        AlertDialog(
+            onDismissRequest = { plainFinish = false },
+            title = { Text("Finish ${routine.name}?") },
+            text = {
+                Text(
+                    "Anything you skipped or left open stays as it is for today. That's okay." +
+                            if (skippedNote.isNotEmpty()) "\nSkipped: $skippedNote." else ""
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    scope.launch {
+                        val session = dao.getSession(sessionId)
+                        if (session != null) {
+                            dao.updateSession(
+                                session.copy(
+                                    status = SessionStatus.COMPLETED,
+                                    completedAt = System.currentTimeMillis()
+                                )
+                            )
+                        }
+                        plainFinish = false
+                        Toast.makeText(context, "Nicely done ✨", Toast.LENGTH_SHORT).show()
+                        onBack()
+                    }
+                }) { Text("Finish") }
+            },
+            dismissButton = {
+                TextButton(onClick = { plainFinish = false }) { Text("Not yet") }
             }
         )
     }
@@ -284,7 +335,11 @@ fun RoutineSessionScreen(
     } else {
         Column(modifier = modifier.verticalScroll(rememberScrollState())) {
             TextButton(onClick = onBack) { Text("← Routines") }
-            Text(routine.name, style = MaterialTheme.typography.headlineMedium, color = Aubergine)
+            Text(
+                "${routine.emoji} ${routine.name}",
+                style = MaterialTheme.typography.headlineMedium,
+                color = Aubergine
+            )
             Text(
                 "$doneCount of ${routine.activities.size} done" +
                         if (skippedCount > 0) " · $skippedCount skipped" else "",
@@ -347,6 +402,13 @@ fun RoutineSessionScreen(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
+                            if (status == ProgressStatus.PENDING && activity.hint != null) {
+                                Text(
+                                    activity.hint,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
                         if (status == ProgressStatus.PENDING) {
                             TextButton(onClick = { skipping = activity }) { Text("Skip") }
@@ -385,18 +447,22 @@ fun RoutineSessionScreen(
             Spacer(Modifier.height(16.dp))
             Button(
                 onClick = {
-                    scope.launch {
-                        departureTasks = morningTasks(context)
-                        confirm = if (chosenOutfit != null) {
-                            previewOutfitWorn(context, chosenOutfit)
-                        } else {
-                            WearResult(emptyList(), emptyList())
+                    if (hasCheckpoint) {
+                        scope.launch {
+                            departureTasks = morningTasks(context)
+                            confirm = if (chosenOutfit != null) {
+                                previewOutfitWorn(context, chosenOutfit)
+                            } else {
+                                WearResult(emptyList(), emptyList())
+                            }
                         }
+                    } else {
+                        plainFinish = true
                     }
                 },
                 enabled = requiredDone && !finishing,
                 modifier = Modifier.fillMaxWidth()
-            ) { Text("Leave for college 🎒") }
+            ) { Text(if (hasCheckpoint) "Leave for college 🎒" else "Finish routine ✓") }
             if (!requiredDone) {
                 Text(
                     "Finish or skip the required steps first",

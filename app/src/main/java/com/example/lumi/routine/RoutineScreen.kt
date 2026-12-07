@@ -29,16 +29,27 @@ import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
 
-private val allRoutines = listOf(RoutineCatalog.morning)
 private val startedFormat = SimpleDateFormat("h:mm a", Locale.getDefault())
 
 private data class OpenSession(val sessionId: Long, val routine: RoutineDefinition)
 
-// Starts a session (or returns the one already running) and creates one progress row per activity
+private fun startOfToday(): Long {
+    val cal = Calendar.getInstance()
+    cal.set(Calendar.HOUR_OF_DAY, 0)
+    cal.set(Calendar.MINUTE, 0)
+    cal.set(Calendar.SECOND, 0)
+    cal.set(Calendar.MILLISECOND, 0)
+    return cal.timeInMillis
+}
+
+// Starts today's session. A session left open from an earlier day is closed quietly.
 suspend fun startRoutineSession(context: Context, routine: RoutineDefinition): Long {
     val dao = RoutinesDatabase.get(context).routineDao()
     val existing = dao.getActiveSession(routine.id)
-    if (existing != null) return existing.id
+    if (existing != null) {
+        if (existing.startedAt >= startOfToday()) return existing.id
+        dao.updateSession(existing.copy(status = SessionStatus.ABANDONED))
+    }
     val sessionId = dao.insertSession(RoutineSession(routineId = routine.id))
     routine.activities.forEach { activity ->
         dao.insertProgress(ProgressRecord(sessionId = sessionId, activityId = activity.id))
@@ -82,7 +93,7 @@ fun RoutinesScreen(modifier: Modifier = Modifier) {
                 verticalArrangement = Arrangement.spacedBy(16.dp),
                 contentPadding = PaddingValues(vertical = 16.dp)
             ) {
-                items(allRoutines, key = { it.id }) { routine ->
+                items(RoutineCatalog.all, key = { it.id }) { routine ->
                     RoutineCard(
                         routine = routine,
                         onOpen = { sessionId -> openSession = OpenSession(sessionId, routine) }
@@ -100,13 +111,18 @@ private fun RoutineCard(routine: RoutineDefinition, onOpen: (Long) -> Unit) {
     val scope = rememberCoroutineScope()
     val active by remember(routine.id) { dao.observeActiveSession(routine.id) }
         .collectAsState(initial = null)
+    // A session left open from an earlier day counts as not started today
+    val session = active?.takeIf { it.startedAt >= startOfToday() }
 
     SoftCard {
-        Text(routine.name, style = MaterialTheme.typography.titleLarge, color = Aubergine)
+        Text(
+            "${routine.emoji} ${routine.name}",
+            style = MaterialTheme.typography.titleLarge,
+            color = Aubergine
+        )
         Text(scheduleText(routine.schedule), style = MaterialTheme.typography.bodyMedium)
         Text("${routine.activities.size} activities", style = MaterialTheme.typography.bodySmall)
         Spacer(Modifier.height(8.dp))
-        val session = active
         if (session == null) {
             Text("Ready")
             Button(onClick = {
@@ -122,7 +138,7 @@ private fun RoutineCard(routine: RoutineDefinition, onOpen: (Long) -> Unit) {
                 scope.launch {
                     dao.updateSession(session.copy(status = SessionStatus.ABANDONED))
                 }
-            }) { Text("Reset (testing)") }
+            }) { Text("Start over") }
         }
     }
 }

@@ -39,7 +39,7 @@
         </receiver>
         <receiver android:name=".todo.TaskReminderReceiver" android:exported="false" />
         <receiver android:name=".todo.TaskActionReceiver" android:exported="false" />
-
+        <receiver android:name=".alarms.SeasonReceiver" android:exported="false" />
     </application>
 
 </manifest>

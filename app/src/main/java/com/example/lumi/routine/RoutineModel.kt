@@ -8,7 +8,8 @@ data class RoutineDefinition(
     val name: String,
     val schedule: RoutineSchedule,
     val activities: List<ActivityDefinition>,
-    val departureCheckpoint: List<String> = emptyList()
+    val departureCheckpoint: List<String> = emptyList(),
+    val emoji: String = "🗓️"
 )
 
 data class RoutineSchedule(
@@ -23,7 +24,9 @@ data class ActivityDefinition(
     val kind: ActivityKind,
     val required: Boolean = true,
     // If set, completing this is also recorded in long-term history under this key
-    val trackedKey: String? = null
+    val trackedKey: String? = null,
+    // A gentle line shown under the activity while it is still pending
+    val hint: String? = null
 )
 
 sealed interface ActivityKind {
